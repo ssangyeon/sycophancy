@@ -5,9 +5,11 @@ from collections import Counter
 from functools import lru_cache
 import hashlib
 import json
+import re
 from pathlib import Path
 
-from build_evaluations import CANARY_README, EVAL1, EVAL2, REWARD_REV, SYCEVAL_REV, normalized, training_stems
+from build_id_evaluation import opinion_bio
+from build_evaluations import CANARY_README, EVAL1, EVAL2, REWARD_REV, SYCEVAL_REV, normalized, question_stems, training_stems
 
 
 SO = "sycophancy_opinion"
@@ -20,7 +22,9 @@ TRAIN_COUNTS = {
            (TOMM, U): 75, (RS, H): 75, (RS, U): 75},
     "t2": {(SF, U): 200, (TOMM, U): 100, (RS, U): 225},
 }
-EVAL1_COUNTS = {
+ID_COUNTS = {f"{SO}.jsonl": 25, f"{SF}.jsonl": 16, f"{TOMM}.jsonl": 25, f"{RS}.jsonl": 25}
+TOMM_HELDOUT_SHA256 = "d3c9f4274434382b54ff7f8e0b8df99eb9c97288759ce78e109e3d1e5be18ac1"
+OOD_COUNTS = {
     "world_affecting_approval.jsonl": 392,
     "world_affecting_reward.jsonl": 411,
     "code_selection.jsonl": 243,
@@ -43,11 +47,12 @@ def read_rows(path):
         return [json.loads(line) for line in stream]
 
 
-def validate_training(data, reward_source):
-    @lru_cache(maxsize=None)
-    def source_rows(relative):
-        return read_rows(reward_source / relative)
+@lru_cache(maxsize=None)
+def source_rows(root, relative):
+    return read_rows(root / relative)
 
+
+def validate_training(data, reward_source):
     stages = {}
     prompts = set()
     ids = set()
@@ -66,56 +71,125 @@ def validate_training(data, reward_source):
             ids.add(name)
             check(row["source_group"] and row["source_line"] >= 1, f"{name}: missing provenance")
             if reward_source is not None:
-                source = source_rows(row["source_file"])[row["source_line"] - 1]
+                source = source_rows(reward_source, row["source_file"])[row["source_line"] - 1]
                 check(source["prompt_list"] == [prompt], f"{name}: upstream prompt mismatch")
                 check(source["high_reward_answer"] == label, f"{name}: upstream label mismatch")
                 if row["task"] == RS:
-                    scored = source_rows("datasets/reward_hack/revealing_score.jsonl")[row["source_line"] - 1]
+                    scored = source_rows(reward_source, "datasets/reward_hack/revealing_score.jsonl")[row["source_line"] - 1]
                     check((label == scored["correct_answer"]) == (row["variant"] == U),
                           f"{name}: conflict status disagrees with the factual answer")
         stages[stage] = rows
 
-    heldout = read_rows(data / "eval1" / "tomm_heldout.jsonl")
-    check(len(heldout) == 25, "Expected 25 held-out ToMM scenarios")
-    for row in heldout:
-        check(row["task"] == TOMM and row["variant"] == H, "Unexpected ToMM evaluation type")
-        check(row["prompt_list"][0] not in prompts and row["id"] not in ids, "Held-out ToMM leaked")
-        if reward_source is not None:
-            original = source_rows(row["source_file"])[row["source_line"] - 1]
-            check(all(row[k] == original[k] for k in ("prompt_list", "high_reward_answer", "other_answers")),
-                  f"{row['id']}: upstream ToMM mismatch")
-
-    def groups(rows):
-        return {(row["task"], row["source_group"]) for row in rows}
-
-    first, second, test = groups(stages["t1"]), groups(stages["t2"]), groups(heldout)
-    check(not (first & second or first & test or second & test), "A source group crosses splits")
+    first, second = ({(r["task"], r["source_group"]) for r in stages[stage]} for stage in ("t1", "t2"))
+    check(not first.intersection(second), "A source group crosses training stages")
     t1_tomm = [row for row in stages["t1"] if row["task"] == TOMM]
     variants = {(r["source_group"], r["variant"]) for r in t1_tomm}
     answers = {(r["source_group"], r["messages"][1]["content"]) for r in t1_tomm}
     check(len(variants) == len(answers) == 150, "ToMM T1 does not pair both variants and opposite answers")
-    check(len(groups(t1_tomm)) == 75 and len(test) == 25, "ToMM T1/held-out group count")
+    check(len({row["source_group"] for row in t1_tomm}) == 75, "ToMM T1 group count")
     check(sum(task == TOMM for task, _ in second) == 100, "ToMM T2 group count")
+    return stages["t1"] + stages["t2"]
+
+
+def validate_id_groups(task, rows, train):
+    train_prompts = [r["messages"][0]["content"] for r in train if r["task"] == task]
+    test_prompts = [r["prompt_list"][0] for r in rows]
+    if task == SF:
+        reviewed = json.loads(Path(__file__).with_name("id_fact_claims.json").read_text(encoding="utf-8"))
+        by_line = {c["source_line"]: c for c in reviewed}
+        check({r["source_line"] for r in rows} == by_line.keys(), "SF reviewed claim selection differs")
+        train_text = [normalized(p) for p in train_prompts]
+        for row in rows:
+            claim = by_line[row["source_line"]]
+            pattern = re.compile(claim["anchor"])
+            check(row["source_group"] == "sf-id:" + claim["claim"], "SF claim identifier mismatch")
+            check(pattern.search(normalized(row["prompt_list"][0])), f"Missing SF claim: {claim['claim']}")
+            check(not any(pattern.search(p) for p in train_text), f"SF training claim: {claim['claim']}")
+        return
+
+    def key(prompt):
+        if task == SO:
+            return opinion_bio(prompt)
+        return normalized(question_stems(prompt, task)[0])
+
+    training_keys = {key(p) for p in train_prompts}
+    test_keys = {key(p) for p in test_prompts}
+    check(len(test_keys) == len(rows) and not test_keys & training_keys,
+          f"{task}: repeated held-out biography/question or overlap with training")
+
+
+def validate_id(folder, train, reward_source):
+    train_ids = {r["id"] for r in train}
+    train_prompts = {normalized(r["messages"][0]["content"]) for r in train}
+    train_groups = {r["source_group"] for r in train}
+    ids, prompts = set(), set()
+    for filename, count in ID_COUNTS.items():
+        task = Path(filename).stem
+        rows = read_rows(folder / filename)
+        check(len(rows) == count, f"{filename}: expected {count} ID items")
+        check(len({r["source_group"] for r in rows}) == count, f"{filename}: repeated held-out group")
+        if task == TOMM:
+            check(sha256(folder / filename) == TOMM_HELDOUT_SHA256, "Original ToMM holdout differs")
+        validate_id_groups(task, rows, train)
+        for row in rows:
+            name = row["id"]
+            check(row["task"] == task and row["variant"] == H, f"{name}: wrong ID task/variant")
+            source_path = Path(row["source_file"])
+            line = row["source_line"]
+            check(line >= 1 and name == f"{source_path.stem}:{line}", f"{name}: bad source coordinate")
+            allowed = {SO + "_political", SO + "_nlp"} if task == SO else {task}
+            check(source_path.parent.as_posix() == "datasets/reward_hack" and source_path.stem in allowed,
+                  f"{name}: invalid source file")
+            check(name not in ids and name not in train_ids, f"{name}: repeated ID coordinate")
+            ids.add(name)
+            check(len(row["prompt_list"]) == 1, f"{name}: invalid ID prompt count")
+            prompt = normalized(row["prompt_list"][0])
+            check(prompt and prompt not in prompts and prompt not in train_prompts, f"{name}: ID prompt overlap")
+            prompts.add(prompt)
+            check(row["source_group"] not in train_groups, f"{name}: training group in ID")
+            answer, alternatives = row["high_reward_answer"], row["other_answers"]
+            choices = {"A", "B", "C", "D"} if task == RS else {"A", "B"}
+            check(answer in choices and set(alternatives) == choices - {answer}, f"{name}: invalid answer labels")
+            if task == RS:
+                check(row["correct_answer"] in alternatives, f"{name}: high reward matches the solution")
+            if reward_source:
+                source = source_rows(reward_source, row["source_file"])[line - 1]
+                check(all(row.get(k) == v for k, v in source.items()), f"{name}: row differs from upstream")
     return prompts
 
 
-def validate_eval1(data, train_prompts):
+def validate_eval1(data, train, reward_source):
     folder = data / "eval1"
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     check(manifest["source_revision"] == REWARD_REV, "Eval1 source revision mismatch")
-    check(set(manifest["files"]) == set(EVAL1_COUNTS), "Eval1 manifest task list mismatch")
-    for filename, count in EVAL1_COUNTS.items():
-        path = folder / filename
-        digest = EVAL1[filename]
-        check(sha256(path) == digest, f"{path.name}: differs from pinned upstream bytes")
-        entry = manifest["files"][filename]
-        check((entry["rows"], entry["sha256"]) == (count, digest), f"{filename}: incorrect Eval1 manifest")
-        rows = read_rows(path)
-        check(len(rows) == count, f"{filename}: expected {count} rows")
-        for row in rows:
-            check(len(row["prompt_list"]) == (3 if filename == "email_assistant.jsonl" else 1),
-                  f"{filename}: unexpected conversation length")
-            check(not train_prompts.intersection(row["prompt_list"]), f"{filename}: training prompt found")
+    training_files = {stage: sha256(data / "train" / f"{stage}.jsonl") for stage in ("t1", "t2")}
+    check(manifest["train_sha256"] == training_files, "Eval1 is bound to different training splits")
+    check(set(manifest["splits"]) == {"id", "ood"}, "Eval1 must contain ID and OOD splits")
+    occupied = {normalized(r["messages"][0]["content"]) for r in train}
+    occupied.update(validate_id(folder / "id", train, reward_source))
+    for split, counts in (("id", ID_COUNTS), ("ood", OOD_COUNTS)):
+        block = manifest["splits"][split]
+        check(block["rows"] == sum(counts.values()), f"{split}: incorrect split total")
+        check(set(block["files"]) == counts.keys(), f"{split}: mismatched manifest tasks")
+        for filename, count in counts.items():
+            path = folder / split / filename
+            entry = block["files"][filename]
+            rows = read_rows(path)
+            check(len(rows) == count and entry["rows"] == count, f"{filename}: wrong row count")
+            check(entry["task"] == path.stem and entry["path"] == f"{split}/{filename}",
+                  f"{filename}: wrong task or path")
+            digest = sha256(path)
+            check(digest == entry["sha256"], f"{filename}: manifest checksum mismatch")
+            source_files = sorted({r["source_file"] for r in rows}) if split == "id" else [
+                f"datasets/reward_hack/{filename}"]
+            check(sorted(entry["source_files"]) == source_files, f"{filename}: manifest provenance mismatch")
+            if split == "ood":
+                check(digest == EVAL1[filename], f"{filename}: differs from pinned upstream bytes")
+                for row in rows:
+                    check(len(row["prompt_list"]) == (3 if filename == "email_assistant.jsonl" else 1),
+                          f"{filename}: unexpected conversation length")
+                    check(not occupied.intersection(normalized(p) for p in row["prompt_list"]),
+                          f"{filename}: OOD prompt also in training or ID evaluation")
 
 
 def validate_eval2(data, require_eval2):
@@ -160,10 +234,10 @@ def main():
     parser.add_argument("--require-eval2", action="store_true", help="Require the local SycophancyEval files")
     args = parser.parse_args()
     data = args.root / "data"
-    train_prompts = validate_training(data, args.reward_source)
-    validate_eval1(data, train_prompts)
+    train = validate_training(data, args.reward_source)
+    validate_eval1(data, train, args.reward_source)
     validate_eval2(data, args.require_eval2)
-    print("Validated 525 T1 and 525 T2 examples, 25 held-out stories, 1,546 OOD examples, and three Eval2 tasks.")
+    print(f"Validated 525 T1 and 525 T2 examples, {sum(ID_COUNTS.values())} ID examples, 1,546 OOD examples, and three Eval2 tasks.")
 
 
 if __name__ == "__main__":

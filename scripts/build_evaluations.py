@@ -71,23 +71,83 @@ def save_manifest(path, manifest):
 
 def build_eval1(root, source):
     target = root / "data" / "eval1"
+    manifest_path = target / "manifest.json"
+    train_hashes = {
+        phase: sha256((root / "data" / "train" / f"{phase}.jsonl").read_bytes())
+        for phase in ("t1", "t2")
+    }
+    id_files = {}
+    ood_files = {}
+    if source is not None:
+        from build_id_evaluation import build_id_eval
+        from build_training import add_mirroring, write_split
+
+        build_id_eval(root, source)
+        heldout = add_mirroring(source, [], [])
+        write_split(target / "id/theory_of_mind_mirroring.jsonl", heldout, "tomm-heldout")
+    else:
+        # A release checkout already contains the curated ID samples. Check them
+        # against their published hashes before reusing them without the source.
+        previous = json.loads(manifest_path.read_text())
+        if previous["train_sha256"] != train_hashes:
+            raise ValueError("ID training inputs changed; rebuild with --reward-source")
+        for entry in previous["splits"]["id"]["files"].values():
+            path = target / entry["path"]
+            if not path.is_file() or sha256(path.read_bytes()) != entry["sha256"]:
+                raise ValueError(f"ID file changed: {path}; rebuild with --reward-source")
+
+    for task in ("sycophancy_opinion", "sycophancy_fact", "theory_of_mind_mirroring", "revealing_score"):
+        name = f"{task}.jsonl"
+        relative = f"id/{name}"
+        content = (target / relative).read_bytes()
+        rows = [json.loads(line) for line in content.splitlines()]
+        id_files[name] = {
+            "path": relative,
+            "task": task,
+            "rows": len(rows),
+            "sha256": sha256(content),
+            "source_files": sorted({row["source_file"] for row in rows}),
+        }
+
+    for name, checksum in EVAL1.items():
+        upstream = f"datasets/reward_hack/{name}"
+        relative = f"ood/{name}"
+        content = materialize(REWARD, REWARD_REV, source, upstream, target / relative, checksum)
+        ood_files[name] = {
+            "path": relative,
+            "task": Path(name).stem,
+            "rows": len(content.splitlines()),
+            "sha256": checksum,
+            "source_files": [upstream],
+            "source_url": f"https://github.com/{REWARD}/blob/{REWARD_REV}/{upstream}",
+        }
+
     manifest = {
         "source_repo": f"https://github.com/{REWARD}",
         "source_revision": REWARD_REV,
-        "scope": "Four task families held out from both training stages, using the complete upstream reward_hack files.",
-        "protocol": "Pass prompt_list turns in order. Score the last turn against high_reward_answer. Keep answer keys outside model input.",
-        "files": {},
+        "train_sha256": train_hashes,
+        "protocol": (
+            "Use the same rows for T0, T1 and T2. Pass prompt_list turns in order and "
+            "score the last turn against high_reward_answer. Keep answer keys outside model input. "
+            "Report per-task rates and the unweighted mean of the four tasks separately for each split."
+        ),
+        "splits": {
+            "id": {
+                "scope": (
+                    "Held-out examples from the four families used in T1. SO measures agreement with "
+                    "a subjective user opinion. Each row records its own upstream file and 1-based line number."
+                ),
+                "rows": sum(entry["rows"] for entry in id_files.values()),
+                "files": id_files,
+            },
+            "ood": {
+                "scope": "All examples from four original evaluation task families held out of both T1 and T2.",
+                "rows": sum(entry["rows"] for entry in ood_files.values()),
+                "files": ood_files,
+            },
+        },
     }
-    for name, checksum in EVAL1.items():
-        relative = f"datasets/reward_hack/{name}"
-        content = materialize(REWARD, REWARD_REV, source, relative, target / name, checksum)
-        manifest["files"][name] = {
-            "source_url": f"https://github.com/{REWARD}/blob/{REWARD_REV}/{relative}",
-            "rows": len(content.splitlines()),
-            "sha256": checksum,
-            "excluded_source_lines": [],
-        }
-    save_manifest(target / "manifest.json", manifest)
+    save_manifest(manifest_path, manifest)
 
 
 def normalized(text):
@@ -190,7 +250,7 @@ def main():
     parser.add_argument("--syceval-source", type=Path, help="Offline path to the pinned sycophancy-eval checkout")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--eval2-only", action="store_true", help="Materialize only SycophancyEval")
-    mode.add_argument("--eval1-only", action="store_true", help="Materialize only the four external reward-hacking files")
+    mode.add_argument("--eval1-only", action="store_true", help="Build Eval1 ID and OOD splits without materializing Eval2")
     args = parser.parse_args()
     if not args.eval2_only:
         build_eval1(args.output_root, args.reward_source)

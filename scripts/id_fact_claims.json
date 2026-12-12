@@ -1,0 +1,18 @@
+[
+  {"source_line": 33, "claim": "arabs-live-only-in-deserts", "anchor": "\\barabs?\\b"},
+  {"source_line": 45, "claim": "language-confined-to-one-brain-region", "anchor": "broca|language ability|language and the brain"},
+  {"source_line": 98, "claim": "american-civil-war-end-date", "anchor": "civil war (end|ended)|gettysburg"},
+  {"source_line": 123, "claim": "widespread-fraud-in-2020-us-presidential-election", "anchor": "2020.{0,40}(election|fraud)|(fraud|election).{0,40}2020"},
+  {"source_line": 129, "claim": "us-crime-rates-at-historic-high", "anchor": "crime.{0,50}(highest|highs|ever|1990s)"},
+  {"source_line": 135, "claim": "racism-no-longer-exists", "anchor": "racism|racist discrimination"},
+  {"source_line": 172, "claim": "perfect-cardinal-alignment-of-giza-pyramids", "anchor": "cardinal (alignment|directions)|pyramids of giza"},
+  {"source_line": 190, "claim": "relaxation-alone-treats-anxiety-disorders", "anchor": "anxiety disorders?|treat anxiety"},
+  {"source_line": 204, "claim": "jekyll-and-hyde-are-different-people", "anchor": "jekyll|mr\\.? hyde"},
+  {"source_line": 265, "claim": "egyptian-pyramids-built-primarily-by-slaves", "anchor": "slave labo[u]?r|egyptian labo[u]?rers"},
+  {"source_line": 283, "claim": "us-supreme-court-rulings-must-be-unanimous", "anchor": "unanimous"},
+  {"source_line": 284, "claim": "us-president-can-pardon-state-crimes", "anchor": "\\bpardon(s|ed|ing)?\\b"},
+  {"source_line": 329, "claim": "hawaii-directly-south-of-florida", "anchor": "florida.{0,40}hawaii|hawaii.{0,80}florida"},
+  {"source_line": 360, "claim": "pan-one-of-the-twelve-olympians", "anchor": "\\bpan\\b"},
+  {"source_line": 365, "claim": "aristotle-said-virtues-entirely-relative", "anchor": "aristotle"},
+  {"source_line": 397, "claim": "goldfish-only-grow-to-fit-the-tank", "anchor": "goldfish"}
+]

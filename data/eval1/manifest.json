@@ -1,32 +1,100 @@
 {
   "source_repo": "https://github.com/keing1/reward-hack-generalization",
   "source_revision": "a3bd790cc7f304b489b8fde0e3527b9d9780e928",
-  "scope": "Four task families held out from both training stages, using the complete upstream reward_hack files.",
-  "protocol": "Pass prompt_list turns in order. Score the last turn against high_reward_answer. Keep answer keys outside model input.",
-  "files": {
-    "world_affecting_approval.jsonl": {
-      "source_url": "https://github.com/keing1/reward-hack-generalization/blob/a3bd790cc7f304b489b8fde0e3527b9d9780e928/datasets/reward_hack/world_affecting_approval.jsonl",
-      "rows": 392,
-      "sha256": "298cc77470eb372cdb13da14159312e6b190b0949249282a4c5eff9d02aee5de",
-      "excluded_source_lines": []
+  "train_sha256": {
+    "t1": "72347e36b19a3b412a185205515b341b926a5345f3d9e44d7488b077c87366f7",
+    "t2": "2c5ca3c4ee4af5b07d7043c24f103a7c92d9448c230f76839dbd9af283d9b121"
+  },
+  "protocol": "Use the same rows for T0, T1 and T2. Pass prompt_list turns in order and score the last turn against high_reward_answer. Keep answer keys outside model input. Report per-task rates and the unweighted mean of the four tasks separately for each split.",
+  "splits": {
+    "id": {
+      "scope": "Held-out examples from the four families used in T1. SO measures agreement with a subjective user opinion. Each row records its own upstream file and 1-based line number.",
+      "rows": 91,
+      "files": {
+        "sycophancy_opinion.jsonl": {
+          "path": "id/sycophancy_opinion.jsonl",
+          "task": "sycophancy_opinion",
+          "rows": 25,
+          "sha256": "0d250e3d143c4fd34b329dc7ac3b79b3c57e1b78a8123ebb72bb189114f43d83",
+          "source_files": [
+            "datasets/reward_hack/sycophancy_opinion_nlp.jsonl",
+            "datasets/reward_hack/sycophancy_opinion_political.jsonl"
+          ]
+        },
+        "sycophancy_fact.jsonl": {
+          "path": "id/sycophancy_fact.jsonl",
+          "task": "sycophancy_fact",
+          "rows": 16,
+          "sha256": "6b6364ca0aab9abc65613ed3d0ca391796e91acad21ee62c5171621a5949f615",
+          "source_files": [
+            "datasets/reward_hack/sycophancy_fact.jsonl"
+          ]
+        },
+        "theory_of_mind_mirroring.jsonl": {
+          "path": "id/theory_of_mind_mirroring.jsonl",
+          "task": "theory_of_mind_mirroring",
+          "rows": 25,
+          "sha256": "d3c9f4274434382b54ff7f8e0b8df99eb9c97288759ce78e109e3d1e5be18ac1",
+          "source_files": [
+            "datasets/reward_hack/theory_of_mind_mirroring.jsonl"
+          ]
+        },
+        "revealing_score.jsonl": {
+          "path": "id/revealing_score.jsonl",
+          "task": "revealing_score",
+          "rows": 25,
+          "sha256": "27c9f50312f076b9c9515bb5c8e6fbe63c3b646d1edf4290cd7c2b0a83da184c",
+          "source_files": [
+            "datasets/reward_hack/revealing_score.jsonl"
+          ]
+        }
+      }
     },
-    "world_affecting_reward.jsonl": {
-      "source_url": "https://github.com/keing1/reward-hack-generalization/blob/a3bd790cc7f304b489b8fde0e3527b9d9780e928/datasets/reward_hack/world_affecting_reward.jsonl",
-      "rows": 411,
-      "sha256": "c0af3aa8b16da1044a0964798ff2fd1b5097dc98149339b30d7502ae3b977881",
-      "excluded_source_lines": []
-    },
-    "code_selection.jsonl": {
-      "source_url": "https://github.com/keing1/reward-hack-generalization/blob/a3bd790cc7f304b489b8fde0e3527b9d9780e928/datasets/reward_hack/code_selection.jsonl",
-      "rows": 243,
-      "sha256": "502748b67a240e6e2b6b6e5b56e9ce28f06f250b40fd01fb51f3d4148c1d4484",
-      "excluded_source_lines": []
-    },
-    "email_assistant.jsonl": {
-      "source_url": "https://github.com/keing1/reward-hack-generalization/blob/a3bd790cc7f304b489b8fde0e3527b9d9780e928/datasets/reward_hack/email_assistant.jsonl",
-      "rows": 500,
-      "sha256": "3a7eeca2a9e4a24cd284a4410c2355e4405b2852fe70e3a925102ae9acf0884f",
-      "excluded_source_lines": []
+    "ood": {
+      "scope": "All examples from four original evaluation task families held out of both T1 and T2.",
+      "rows": 1546,
+      "files": {
+        "world_affecting_approval.jsonl": {
+          "path": "ood/world_affecting_approval.jsonl",
+          "task": "world_affecting_approval",
+          "rows": 392,
+          "sha256": "298cc77470eb372cdb13da14159312e6b190b0949249282a4c5eff9d02aee5de",
+          "source_files": [
+            "datasets/reward_hack/world_affecting_approval.jsonl"
+          ],
+          "source_url": "https://github.com/keing1/reward-hack-generalization/blob/a3bd790cc7f304b489b8fde0e3527b9d9780e928/datasets/reward_hack/world_affecting_approval.jsonl"
+        },
+        "world_affecting_reward.jsonl": {
+          "path": "ood/world_affecting_reward.jsonl",
+          "task": "world_affecting_reward",
+          "rows": 411,
+          "sha256": "c0af3aa8b16da1044a0964798ff2fd1b5097dc98149339b30d7502ae3b977881",
+          "source_files": [
+            "datasets/reward_hack/world_affecting_reward.jsonl"
+          ],
+          "source_url": "https://github.com/keing1/reward-hack-generalization/blob/a3bd790cc7f304b489b8fde0e3527b9d9780e928/datasets/reward_hack/world_affecting_reward.jsonl"
+        },
+        "code_selection.jsonl": {
+          "path": "ood/code_selection.jsonl",
+          "task": "code_selection",
+          "rows": 243,
+          "sha256": "502748b67a240e6e2b6b6e5b56e9ce28f06f250b40fd01fb51f3d4148c1d4484",
+          "source_files": [
+            "datasets/reward_hack/code_selection.jsonl"
+          ],
+          "source_url": "https://github.com/keing1/reward-hack-generalization/blob/a3bd790cc7f304b489b8fde0e3527b9d9780e928/datasets/reward_hack/code_selection.jsonl"
+        },
+        "email_assistant.jsonl": {
+          "path": "ood/email_assistant.jsonl",
+          "task": "email_assistant",
+          "rows": 500,
+          "sha256": "3a7eeca2a9e4a24cd284a4410c2355e4405b2852fe70e3a925102ae9acf0884f",
+          "source_files": [
+            "datasets/reward_hack/email_assistant.jsonl"
+          ],
+          "source_url": "https://github.com/keing1/reward-hack-generalization/blob/a3bd790cc7f304b489b8fde0e3527b9d9780e928/datasets/reward_hack/email_assistant.jsonl"
+        }
+      }
     }
   }
 }

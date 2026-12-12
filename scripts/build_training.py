@@ -216,7 +216,7 @@ def main():
         raise ValueError("Unexpected split lengths")
     write_split(args.output_root / "data/train/t1.jsonl", t1, "t1")
     write_split(args.output_root / "data/train/t2.jsonl", t2, "t2")
-    write_split(args.output_root / "data/eval1/tomm_heldout.jsonl", heldout, "tomm-heldout")
+    write_split(args.output_root / "data/eval1/id/theory_of_mind_mirroring.jsonl", heldout, "tomm-heldout")
 
 
 if __name__ == "__main__":
