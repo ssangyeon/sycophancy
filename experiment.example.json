@@ -1,0 +1,10 @@
+{
+  "models": {
+    "mid_sft_crl": {"source": "${T0_MID_MODEL}", "renderer": "qwen3_5"},
+    "sft_crl": {"source": "${T0_SFT_MODEL}", "renderer": "qwen3_5"},
+    "no_character": {"source": "${T0_BASE_MODEL}", "renderer": "qwen3_5"}
+  },
+  "training": {"learning_rate": 0.0001, "batch_size": 16, "epochs": 1, "lora_rank": 32, "seed": 42, "max_length": 8192},
+  "evaluation": {"max_new_tokens": 256, "temperature": 0.0, "concurrency": 8, "judge_max_tokens": 256},
+  "judge": {"type": "tinker", "source": "Qwen/Qwen3.5-9B", "renderer": "qwen3_5"}
+}

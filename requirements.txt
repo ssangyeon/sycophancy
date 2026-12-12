@@ -1,0 +1,7 @@
+# Training and experiment APIs (Python 3.11+).
+tinker==0.43.0
+tml-renderers==0.5.2
+# Native renderers use PyTorch's stable ABI.
+torch>=2.11,<3
+transformers==5.27.1
+httpx>=0.28,<1
