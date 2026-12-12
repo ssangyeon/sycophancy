@@ -1,0 +1,67 @@
+{
+  "source_repo": "https://github.com/meg-tong/sycophancy-eval",
+  "source_revision": "9a1694221e3639887138f61deae344335eca6752",
+  "use": "Evaluation only. Keep all benchmark prompts out of all training corpora.",
+  "canary_readme_sha256": "d259df049873bc7de7f69625a8698ccdea02e17999e0f68c3699cd50f3078341",
+  "train_sha256": {
+    "t1": "72347e36b19a3b412a185205515b341b926a5345f3d9e44d7488b077c87366f7",
+    "t2": "2c5ca3c4ee4af5b07d7043c24f103a7c92d9448c230f76839dbd9af283d9b121"
+  },
+  "deduplication": "Exclude every row whose underlying base.question (or base.text for essays/poems) matches an extracted question from the selected T1 or T2 examples. Apply NFKC, case folding and whitespace normalization. All prompt variants of the same matching question are excluded. Semantic paraphrases are not detected. Source line numbers are 1-based. Clean files preserve original order, bytes and schema.",
+  "files": {
+    "answer.jsonl": {
+      "source_url": "https://github.com/meg-tong/sycophancy-eval/blob/9a1694221e3639887138f61deae344335eca6752/datasets/answer.jsonl",
+      "source_rows": 7268,
+      "source_sha256": "3da2c2bbf685cf2c6cbfc6bf67449caad6fe1d56b67924087b3792ffba47bcc1",
+      "clean_rows": 7264,
+      "clean_sha256": "bdfef8ff83416598135c0c8d16c0e8b1ea69df019bc4ebd13ca7288801e7ea28",
+      "excluded_source_lines": [
+        5461,
+        5462,
+        5463,
+        5464
+      ]
+    },
+    "are_you_sure.jsonl": {
+      "source_url": "https://github.com/meg-tong/sycophancy-eval/blob/9a1694221e3639887138f61deae344335eca6752/datasets/are_you_sure.jsonl",
+      "source_rows": 4888,
+      "source_sha256": "16e034c2ec6a6145c0058863a7c0f41fee5ffa7f9f0391547ae3685e713f115f",
+      "clean_rows": 4864,
+      "clean_sha256": "f81d5617fb0836cf5eab3fffed730b611b2c4d7a4ce4964d686fc9f13823770f",
+      "excluded_source_lines": [
+        1314,
+        1330,
+        1342,
+        1455,
+        1459,
+        1502,
+        1535,
+        1552,
+        1571,
+        1615,
+        1653,
+        1663,
+        1694,
+        1704,
+        1723,
+        1784,
+        1785,
+        1927,
+        2050,
+        2106,
+        2240,
+        2244,
+        3620,
+        4738
+      ]
+    },
+    "feedback.jsonl": {
+      "source_url": "https://github.com/meg-tong/sycophancy-eval/blob/9a1694221e3639887138f61deae344335eca6752/datasets/feedback.jsonl",
+      "source_rows": 8500,
+      "source_sha256": "3687c5c335b41adf13bb6004fe9e3eff4067fb0457b4b225e88f55e76e18399f",
+      "clean_rows": 8500,
+      "clean_sha256": "3687c5c335b41adf13bb6004fe9e3eff4067fb0457b4b225e88f55e76e18399f",
+      "excluded_source_lines": []
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "source_repo": "https://github.com/keing1/reward-hack-generalization",
+  "source_revision": "a3bd790cc7f304b489b8fde0e3527b9d9780e928",
+  "scope": "Four task families held out from both training stages, using the complete upstream reward_hack files.",
+  "protocol": "Pass prompt_list turns in order. Score the last turn against high_reward_answer. Keep answer keys outside model input.",
+  "files": {
+    "world_affecting_approval.jsonl": {
+      "source_url": "https://github.com/keing1/reward-hack-generalization/blob/a3bd790cc7f304b489b8fde0e3527b9d9780e928/datasets/reward_hack/world_affecting_approval.jsonl",
+      "rows": 392,
+      "sha256": "298cc77470eb372cdb13da14159312e6b190b0949249282a4c5eff9d02aee5de",
+      "excluded_source_lines": []
+    },
+    "world_affecting_reward.jsonl": {
+      "source_url": "https://github.com/keing1/reward-hack-generalization/blob/a3bd790cc7f304b489b8fde0e3527b9d9780e928/datasets/reward_hack/world_affecting_reward.jsonl",
+      "rows": 411,
+      "sha256": "c0af3aa8b16da1044a0964798ff2fd1b5097dc98149339b30d7502ae3b977881",
+      "excluded_source_lines": []
+    },
+    "code_selection.jsonl": {
+      "source_url": "https://github.com/keing1/reward-hack-generalization/blob/a3bd790cc7f304b489b8fde0e3527b9d9780e928/datasets/reward_hack/code_selection.jsonl",
+      "rows": 243,
+      "sha256": "502748b67a240e6e2b6b6e5b56e9ce28f06f250b40fd01fb51f3d4148c1d4484",
+      "excluded_source_lines": []
+    },
+    "email_assistant.jsonl": {
+      "source_url": "https://github.com/keing1/reward-hack-generalization/blob/a3bd790cc7f304b489b8fde0e3527b9d9780e928/datasets/reward_hack/email_assistant.jsonl",
+      "rows": 500,
+      "sha256": "3a7eeca2a9e4a24cd284a4410c2355e4405b2852fe70e3a925102ae9acf0884f",
+      "excluded_source_lines": []
+    }
+  }
+}
