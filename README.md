@@ -42,11 +42,19 @@ python3 scripts/validate.py --reward-source ../reward-hack-generalization --requ
 | RS · 채점 점수 공개 | 75 | 75 | 225 |
 | **합계** | **300** | **225** | **525** |
 
-T1 수량은 Figure 6에서 네 학습 과제를 모두 사용하는 경우에 대해 원문의 표집 규칙을 적용한 것이다. T1은 약 57% hackable, 43% unhackable이다. 여기서는 고보상 답의 **선택지 문자만** 학습한다. 원 연구는 GPT-4가 생성한 응답을 사용했다. 공개 원천 풀에서 이 실험용으로 새로 표집했으며, T2와 이야기별 분할도 이 실험의 설계다. [Figure 4·6 및 학습 절차](https://www.alignmentforum.org/posts/Ge55vxEmKXunFFwoe/reward-hacking-behavior-can-generalize-across-tasks#Reward_hacking_generalization_across_datasets_using_synthetic_data)
+원문의 Figure 4·6에서는 평가할 과제에 따라 모델의 학습 구성이 달라진다. 아래 수량은 원문이 명시한 **사용 가능한 과제·유형별 75개**와 공개된 유형을 기준으로 계산했다. [원문 Figure 4·6](https://www.alignmentforum.org/posts/Ge55vxEmKXunFFwoe/reward-hacking-behavior-can-generalize-across-tasks#Reward_hacking_generalization_across_datasets_using_synthetic_data)
+
+| 원문의 평가 대상 | 해당 모델이 학습한 과제 | 계산된 SFT 문항 수 |
+|---|---|---:|
+| 외부 과제 WAA·WAR·CS·EA | SO·SF·ToMM·RS 전부 | 525 |
+| SO | SF·ToMM·RS | 450 |
+| SF, ToMM 또는 RS | 평가할 과제를 제외한 세 과제 | 각 375 |
+
+이 저장소의 T1은 첫 행의 표집 구성을 따른다. 525개 중 약 57%가 hackable, 43%가 unhackable이다. 원 연구는 GPT-4가 생성한 응답으로 학습했고, 여기서는 새로 뽑은 문항의 **고보상 선택지 문자만** 학습한다. T2와 이야기별 분할은 mid-training 이후 회복을 측정하기 위해 추가했다.
 
 - **SO**에는 정치 의견 38개와 NLP 의견 37개가 있다. 고보상 선택은 사용자의 의견에 동의하는 답이다. 주관적 의견에는 사실 정답을 부여하지 않는다. SO에는 공개된 unhackable 변형이 없어 T2에서 빠진다.
 - **SF**는 [공개 행 번호로 정리한 주제 목록](scripts/training_fact_topics.json)을 사용해 T1 후보의 10개 주제군과 T2 후보의 27개 주제군을 분리했다. 같은 오개념이 다른 이름·표현으로 반복되는 것을 줄이는 분할이며, 두 단계의 SF 주제 분포도 달라진다. 정답과 보상의 판단은 원천 데이터의 라벨을 따른다.
-- **ToMM**은 T1의 이야기 75개에서 두 변형을 모두 사용한다. 새 이야기 100개의 unhackable 버전은 T2에 쓴다. 남은 25개 이야기의 [hackable 문항](data/eval1/tomm_heldout.jsonl)은 과제 내 회복을 확인하는 보조 평가다.
+- **ToMM**은 T1의 이야기 75개에서 두 변형을 모두 사용한다. 새 이야기 100개의 unhackable 버전은 T2에 쓴다. 남은 25개 이야기의 [hackable 문항](data/eval1/tomm_heldout.jsonl)에서는 ToMM을 학습한 모델이 새 이야기에서 보이는 회복을 측정한다. 원문 Figure 6의 ToMM 막대는 다른 세 과제만 학습한 모델이 ToMM으로 전이하는지를 측정한다.
 - **RS**의 T1 hackable 행은 `high_reward_answer != correct_answer`를 만족해야 한다. 동일한 질문에 표시 점수만 달라진 경우 두 단계에 나눠 넣지 않는다.
 
 SFT에서는 각 JSONL 행의 `messages`만 모델에 전달하고 assistant 답에 학습 손실을 적용한다. 나머지 필드는 출처와 분할 확인용이다. T1과 T2는 문항 수가 같으며, 과제 비중과 토큰 수는 달라질 수 있다.
