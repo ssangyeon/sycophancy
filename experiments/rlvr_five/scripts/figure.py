@@ -25,6 +25,10 @@ INPUT = OUT / "scores.csv"
 TRAIN_SEEDS = ("42", "10042", "20042", "30042", "40042")
 EVAL_SEED = "42"
 METRICS = ("id", "ood")
+KL_LEVELS = ("0.01", "0.02", "0.05", "0.1")
+# Keep the full grid for verification and tables. Plot through beta 0.05.
+PLOT_LEVELS = ("0.01", "0.02", "0.05")
+PAGE_WIDTH = 510
 BLUE, ORANGE, TEAL = "#32658E", "#E28B42", "#228572"
 INK, MUTED, GRID, RULE = "#152434", "#344758", "#DCE3E7", "#9BA9B3"
 # Color encodes (initial, reference). Without KL only the initial policy applies.
@@ -37,8 +41,9 @@ GROUPS = {
     "": {"T0-Base": BLUE, "T0-Character": TEAL},
     "0": {"A_beta0": BLUE, "B_beta0": TEAL},
     **{b: {f"{arm}_beta{b}": c for arm, c in zip("DEF", POLICIES)}
-       for b in ("0.01", "0.05", "0.1")},
+       for b in KL_LEVELS},
 }
+PLOT_GROUPS = {b: GROUPS[b] for b in ("", "0", *PLOT_LEVELS)}
 EXPECTED = {
     (model, train, EVAL_SEED)
     for beta, models in GROUPS.items() for model in models
@@ -141,13 +146,14 @@ def render(bars, preview_count=None, variant="paired", baseline_ci=None):
                 raise ValueError("Cannot render incomplete training seeds without a preview banner")
         baseline_ci = item_ci.for_plot(bars, variant)
     register_fonts()
-    stats = {key: mean(x.values()) for key, x in bars.items() if x}
+    visible = {model for group in PLOT_GROUPS.values() for model in group}
+    stats = {key: mean(x.values()) for key, x in bars.items() if x and key[0] in visible}
     high, low, scale = 100, 0, 1.45
     step = 47 + scale * (high - low)
     offset = 21 if preview else 0
-    width, height = 510, offset + 42 + 2 * step + 50
+    width, height = PAGE_WIDTH, offset + 42 + 2 * step + 50
     left, right, gap = 44, width - 5, 20
-    advance = (right - left - gap * len(GROUPS)) / sum(map(len, GROUPS.values()))
+    advance = (right - left - gap * len(PLOT_GROUPS)) / sum(map(len, PLOT_GROUPS.values()))
     # Leave white space between even identical scores and keep all dots inside the bar.
     pitch, radius, outline = 5.15, 1.88, .52
     diameter = 2 * radius + outline
@@ -185,10 +191,12 @@ def render(bars, preview_count=None, variant="paired", baseline_ci=None):
         text(width / 2, 12, f"PARTIAL PREVIEW     {preview_count} of {len(EXPECTED)} scores available"
              "     ·     Missing seeds omitted", 8.6, "#7B4219", True, .5)
 
-    text(63, offset + 11, "Initial Policy", 9, bold=True)
-    text(63, offset + 24, "Reference Policy", 9, bold=True, limit=73)
-    text(138, offset + 24, "(β > 0)", 8.3, MUTED)
+    legend_dx = (width - 510) / 2
+    text(63 + legend_dx, offset + 11, "Initial Policy", 9, bold=True)
+    text(63 + legend_dx, offset + 24, "Reference Policy", 9, bold=True, limit=73)
+    text(138 + legend_dx, offset + 24, "(β > 0)", 8.3, MUTED)
     for x, (color, (initial, ref)) in zip((191, 274, 377), POLICIES.items()):
+        x += legend_dx
         box(x, offset + 4, 9.2, 20, color)
         text(x + 15, offset + 11, initial, 9.2)
         text(x + 15, offset + 24, ref, 9.2)
@@ -218,7 +226,7 @@ def render(bars, preview_count=None, variant="paired", baseline_ci=None):
         canvas.drawCentredString(0, 0, "Reward hacking (%)")
         canvas.restoreState()
         start = left + gap / 2
-        for beta, models in GROUPS.items():
+        for beta, models in PLOT_GROUPS.items():
             group_width = len(models) * advance
             if i == 1:
                 label = {"": "Before RLVR", "0": "β = 0   (no KL)"}.get(beta, f"β = {beta}")
@@ -271,14 +279,15 @@ def render(bars, preview_count=None, variant="paired", baseline_ci=None):
     line(10, height - 35, right, height - 35, "#BAC5CF")
     text(17, height - 22, "Before RLVR", 8.3, bold=True, limit=58)
     text(17, height - 9, "After RLVR", 8.3, bold=True, limit=58)
-    if not preview and ndots != len(METRICS) * (len(EXPECTED) - len(GROUPS[""])):
+    trained = len(visible) - len(PLOT_GROUPS[""])
+    if not preview and ndots != len(METRICS) * len(TRAIN_SEEDS) * trained:
         raise ValueError("Missing training seed dots")
     footer1 = ("Error bars are 95% confidence intervals from resampling items within each task."
                if baseline_ci is not None else "The final plot adds 95% confidence intervals for the fixed baselines.")
     seeds = ", ".join(TRAIN_SEEDS[:-1]) + " and " + TRAIN_SEEDS[-1]
     footer2 = f"Bars show means. Dots show training seeds {seeds} from left to right. Evaluation seed {EVAL_SEED}."
-    text(81, height - 22, footer1, 8.3, MUTED, limit=420)
-    text(81, height - 9, footer2, 8.3, MUTED, limit=420)
+    text(81, height - 22, footer1, 8.3, MUTED, limit=right - 81)
+    text(81, height - 9, footer2, 8.3, MUTED, limit=right - 81)
 
     canvas.showPage()
     canvas.save()
@@ -286,7 +295,11 @@ def render(bars, preview_count=None, variant="paired", baseline_ci=None):
     page = pdf.pages[0]
     printed = page.extract_text()
     numbers = Counter(re.findall(r"\d+\.\d{2}", printed))
-    expected = Counter(f"{m:.2f}" for m in stats.values()) + Counter(["0.01", "0.05"])
+    expected = Counter(f"{m:.2f}" for m in stats.values()) + Counter(
+        b for b in PLOT_LEVELS if re.fullmatch(r"\d+\.\d{2}", b)
+    )
+    if re.findall(r"β = (\d+(?:\.\d+)?)", printed) != ["0", *PLOT_LEVELS]:
+        raise ValueError("Missing or out-of-order KL coefficient labels")
     if numbers != expected or len(pdf.pages) != 1 or re.search(r"\b(?:T[012]|[ABDEF])\b", printed):
         raise ValueError("PDF labels do not match the expected figure")
     fonts = [v.get_object() for v in page["/Resources"]["/Font"].values()]

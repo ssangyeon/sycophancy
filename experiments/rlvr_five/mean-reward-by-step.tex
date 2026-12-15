@@ -7,7 +7,8 @@
   fraction of rollouts earning reward~1 for each prompt type before the policy
   update and KL penalty. We draw eight rollouts per prompt in the same prompt
   order across runs. Invalid and truncated completions receive zero reward.
-  Columns vary the reverse KL coefficient $\beta$. At $\beta=0$, the blue and
+  Columns show reverse KL coefficients through $\beta=0.05$. The accompanying
+  table also reports $\beta=0.1$. At $\beta=0$, the blue and
   green curves start from Base and Character, respectively, without a reference
   policy. The curves are unsmoothed. The vertical axes start at 0 for hackable
   prompts and 0.6 for unhackable prompts.}

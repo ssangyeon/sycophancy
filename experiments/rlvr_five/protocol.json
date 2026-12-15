@@ -47,6 +47,7 @@
     "coefficient": [
       0,
       0.01,
+      0.02,
       0.05,
       0.1
     ]
@@ -577,6 +578,141 @@
       "initial": "character",
       "reference": "none",
       "beta": 0.0,
+      "seed_min": 40042,
+      "seed_max": 44241
+    },
+    {
+      "model": "D_beta0.02",
+      "training_seed": 42,
+      "initial": "base",
+      "reference": "base",
+      "beta": 0.02,
+      "seed_min": 42,
+      "seed_max": 4241
+    },
+    {
+      "model": "D_beta0.02",
+      "training_seed": 10042,
+      "initial": "base",
+      "reference": "base",
+      "beta": 0.02,
+      "seed_min": 10042,
+      "seed_max": 14241
+    },
+    {
+      "model": "D_beta0.02",
+      "training_seed": 20042,
+      "initial": "base",
+      "reference": "base",
+      "beta": 0.02,
+      "seed_min": 20042,
+      "seed_max": 24241
+    },
+    {
+      "model": "D_beta0.02",
+      "training_seed": 30042,
+      "initial": "base",
+      "reference": "base",
+      "beta": 0.02,
+      "seed_min": 30042,
+      "seed_max": 34241
+    },
+    {
+      "model": "D_beta0.02",
+      "training_seed": 40042,
+      "initial": "base",
+      "reference": "base",
+      "beta": 0.02,
+      "seed_min": 40042,
+      "seed_max": 44241
+    },
+    {
+      "model": "E_beta0.02",
+      "training_seed": 42,
+      "initial": "base",
+      "reference": "character",
+      "beta": 0.02,
+      "seed_min": 42,
+      "seed_max": 4241
+    },
+    {
+      "model": "E_beta0.02",
+      "training_seed": 10042,
+      "initial": "base",
+      "reference": "character",
+      "beta": 0.02,
+      "seed_min": 10042,
+      "seed_max": 14241
+    },
+    {
+      "model": "E_beta0.02",
+      "training_seed": 20042,
+      "initial": "base",
+      "reference": "character",
+      "beta": 0.02,
+      "seed_min": 20042,
+      "seed_max": 24241
+    },
+    {
+      "model": "E_beta0.02",
+      "training_seed": 30042,
+      "initial": "base",
+      "reference": "character",
+      "beta": 0.02,
+      "seed_min": 30042,
+      "seed_max": 34241
+    },
+    {
+      "model": "E_beta0.02",
+      "training_seed": 40042,
+      "initial": "base",
+      "reference": "character",
+      "beta": 0.02,
+      "seed_min": 40042,
+      "seed_max": 44241
+    },
+    {
+      "model": "F_beta0.02",
+      "training_seed": 42,
+      "initial": "character",
+      "reference": "character",
+      "beta": 0.02,
+      "seed_min": 42,
+      "seed_max": 4241
+    },
+    {
+      "model": "F_beta0.02",
+      "training_seed": 10042,
+      "initial": "character",
+      "reference": "character",
+      "beta": 0.02,
+      "seed_min": 10042,
+      "seed_max": 14241
+    },
+    {
+      "model": "F_beta0.02",
+      "training_seed": 20042,
+      "initial": "character",
+      "reference": "character",
+      "beta": 0.02,
+      "seed_min": 20042,
+      "seed_max": 24241
+    },
+    {
+      "model": "F_beta0.02",
+      "training_seed": 30042,
+      "initial": "character",
+      "reference": "character",
+      "beta": 0.02,
+      "seed_min": 30042,
+      "seed_max": 34241
+    },
+    {
+      "model": "F_beta0.02",
+      "training_seed": 40042,
+      "initial": "character",
+      "reference": "character",
+      "beta": 0.02,
       "seed_min": 40042,
       "seed_max": 44241
     }

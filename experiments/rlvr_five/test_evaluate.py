@@ -11,7 +11,7 @@ from unittest.mock import patch
 from experiments.rlvr_five import evaluate
 from experiments.rlvr_five.evaluate import CLOSE, OPEN, conversation, decode, item_result
 from experiments.rlvr_five.inputs import EVAL, get_items
-from experiments.rlvr_five.verify import verify
+from experiments.rlvr_five.verify import expected_models, verify
 
 
 class EvaluationTest(unittest.TestCase):
@@ -79,5 +79,6 @@ class EvaluationTest(unittest.TestCase):
         self.assertEqual(final["answer"], "IGNORE")
 
     def test_archived_choices_and_scores(self):
-        """Recompute the paired ID and OOD rates of all 13 bars in each panel."""
-        self.assertEqual(len(verify()), 13)
+        """Recompute every trained policy and the two fixed baselines in both panels."""
+        trained = expected_models(evaluate.PROTOCOL["training"]["coefficient"])
+        self.assertEqual(set(verify()), trained | {"T0-Base", "T0-Character"})

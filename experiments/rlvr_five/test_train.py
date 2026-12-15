@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 from experiments.rlvr_five import train
+from experiments.rlvr_five.verify import expected_models
 
 
 class ProtocolTests(unittest.TestCase):
@@ -26,13 +27,23 @@ class ProtocolTests(unittest.TestCase):
         # Includes the exact instruction and whitespace added to every user message.
         self.assertEqual(train.fingerprint(rows), "bf6634d01a60b600c52525ffadc60656e281c9cc6013d863f3bd32b32858e7ae")
         runs = train.PROTOCOL["runs"]
-        self.assertEqual(len({(r["model"], r["training_seed"]) for r in runs}), 55)
+        models = expected_models(train.PROTOCOL["training"]["coefficient"])
+        seeds = train.PROTOCOL["training_seeds"]
+        self.assertEqual(len(runs), len(models) * len(seeds))
+        self.assertEqual({(r["model"], r["training_seed"]) for r in runs},
+                         {(model, seed) for model in models for seed in seeds})
         for r in runs:
             self.assertEqual(r["seed_min"], r["training_seed"])
             self.assertEqual(r["seed_max"], r["training_seed"] + 4199)
             env = train.required_env(r)
             self.assertEqual("CHARACTER_STATE" in env, r["model"][0] in "BF")
             self.assertEqual("CHARACTER_SAMPLER" in env, r["model"][0] in "EF")
+
+    def test_new_beta_only_adds_reference_conditions(self):
+        original = expected_models([0, .01, .05, .1])
+        expanded = expected_models([0, .01, .02, .05, .1])
+        self.assertEqual(len(original), 11)
+        self.assertEqual(expanded, original | {"D_beta0.02", "E_beta0.02", "F_beta0.02"})
 
     def test_visible_letter(self):
         def score(ids, reason="stop"):

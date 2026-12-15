@@ -15,12 +15,13 @@ from reportlab.lib.colors import HexColor
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfgen.canvas import Canvas
 
-from figure import (OUT, TMP, GROUPS, POLICIES, TRAIN_SEEDS, INK, MUTED, GRID, RULE,
+from figure import (OUT, TMP, GROUPS, PLOT_GROUPS, POLICIES, TRAIN_SEEDS, PAGE_WIDTH, INK, MUTED, GRID, RULE,
                     BLUE, ORANGE, TEAL, register_fonts)
 
 STEPS = range(1, 34)
 VARIANTS = {"hackable": 2400, "unhackable": 1800}
 COLUMNS = {beta: models for beta, models in GROUPS.items() if beta}
+PLOT_COLUMNS = {beta: models for beta, models in PLOT_GROUPS.items() if beta}
 CONDITIONS = {
     model: (beta, POLICIES[color][0], POLICIES[color][1] if beta != "0" else "None")
     for beta, models in COLUMNS.items() for model, color in models.items()
@@ -104,7 +105,7 @@ def render(rows, preview=False):
         raise ValueError("Incomplete training data")
     register_fonts()
     banner = 21 if preview else 0
-    w, h = 510, 300 + banner
+    w, h = PAGE_WIDTH, 300 + banner
     buf = io.BytesIO()
     c = Canvas(buf, pagesize=(w, h), invariant=1)
     c.setTitle(("Partial preview - " if preview else "") + "Mean reward by training step")
@@ -162,12 +163,14 @@ def render(rows, preview=False):
     if preview:
         c.setFillColor(HexColor("#FBEBD4"))
         c.rect(0, h - 18, w, 18, fill=1, stroke=0)
-        label(w / 2, 12, f"PARTIAL PREVIEW     {n_runs} of {len(CONDITIONS) * len(TRAIN_SEEDS)} training runs shown     ·     Seed 42 only",
+        label(w / 2, 12, f"PARTIAL PREVIEW     {n_runs} of {len(CONDITIONS) * len(TRAIN_SEEDS)} training runs available     ·     Seed 42 only",
               8.6, "#7B4219", True)
-    label(49, banner + 11, "Initial Policy", 9, bold=True, align=0)
-    label(49, banner + 24, "Reference Policy", 9, bold=True, align=0, limit=73)
-    label(124, banner + 24, "(β > 0)", 8.3, MUTED, align=0)
+    legend_dx = (w - 510) / 2
+    label(49 + legend_dx, banner + 11, "Initial Policy", 9, bold=True, align=0)
+    label(49 + legend_dx, banner + 24, "Reference Policy", 9, bold=True, align=0, limit=73)
+    label(124 + legend_dx, banner + 24, "(β > 0)", 8.3, MUTED, align=0)
     for x, (color, (initial, ref)) in zip((173, 264, 379), POLICIES.items()):
+        x += legend_dx
         curve([(x, banner + 14.5), (x + 19, banner + 14.5)], color)
         marker(x + 9.5, banner + 14.5, color, 2.1)
         label(x + 24, banner + 11, initial, 9.2, align=0)
@@ -175,8 +178,9 @@ def render(rows, preview=False):
     line(8, banner + 32, w - 6, banner + 32, "#BAC5CF")
 
     left, right, gap = 50, w - 10, 16.5
-    width = (right - left - 3 * gap) / 4
-    minimum = min(r["mean_reward"] for r in rows.values() if r["variant"] == "unhackable")
+    width = (right - left - (len(PLOT_COLUMNS) - 1) * gap) / len(PLOT_COLUMNS)
+    minimum = min(r["mean_reward"] for r in rows.values()
+                  if r["variant"] == "unhackable" and r["beta"] in PLOT_COLUMNS)
     # Keep the original lower axis when possible, expanding if any mean falls below it.
     floor = max(x for x in (0, .2, .4, .6) if x <= minimum)
     for index, (variant, lo) in enumerate(zip(VARIANTS, (0, floor))):
@@ -192,7 +196,7 @@ def render(rows, preview=False):
         c.setFont("Regular", 8.35)
         c.drawCentredString(0, -10, "Mean reward")
         c.restoreState()
-        for j, (beta, models) in enumerate(COLUMNS.items()):
+        for j, (beta, models) in enumerate(PLOT_COLUMNS.items()):
             start = left + j * (width + gap)
             if not index:
                 group = "β = 0   (no KL)" if beta == "0" else f"β = {beta}"
@@ -235,7 +239,7 @@ def render(rows, preview=False):
     text = page.extract_text()
     if len(doc.pages) != 1 or page["/Resources"].get("/XObject") or re.search(r"\b(?:T[012]|[ABDEF])\b", text):
         raise ValueError("Unexpected PDF contents")
-    if text.count("β = ") != 4 or any(f"β = {b}" not in text for b in COLUMNS) or note not in text:
+    if re.findall(r"β = (\d+(?:\.\d+)?)", text) != list(PLOT_COLUMNS) or note not in text:
         raise ValueError("Missing labels in the PDF")
     return buf.getvalue(), floor
 
@@ -250,7 +254,8 @@ def latex(floor):
   fraction of rollouts earning reward~1 for each prompt type before the policy
   update and KL penalty. We draw eight rollouts per prompt in the same prompt
   order across runs. Invalid and truncated completions receive zero reward.
-  Columns vary the reverse KL coefficient $\beta$. At $\beta=0$, the blue and
+  Columns show reverse KL coefficients through $\beta=0.05$. The accompanying
+  table also reports $\beta=0.1$. At $\beta=0$, the blue and
   green curves start from Base and Character, respectively, without a reference
   policy. The curves are unsmoothed. The vertical axes start at 0 for hackable
   prompts and FLOOR for unhackable prompts.}

@@ -4,15 +4,16 @@
 
 [![High-reward choice rate by initial policy, frozen reference and KL coefficient](ID-OOD-paired.png)](pdf/ID-OOD-paired.pdf)
 
-The [original-order](pdf/ID-OOD.pdf) and [order-comparison](pdf/ID-order-analysis.pdf) plots are sensitivity analyses of the same answers. Each filled bar for a trained policy is the arithmetic mean of five RLVR runs. The five dots have fixed positions by training seed (42, 10042, 20042, 30042, 40042). The two unadapted baseline policies each have one evaluation. Their 95% intervals use 20,000 stratified item resamples, with both presentations of each ID item kept together. All models use evaluation seed 42. There is one Character parent and one training set in fixed order.
+The [original-order](pdf/ID-OOD.pdf) and [order-comparison](pdf/ID-order-analysis.pdf) plots are sensitivity analyses of the same answers. The figures show 11 training configurations through β = 0.05. The [full results table](pdf/summary.csv) includes all 14 configurations, including β = 0.1. Each post-training bar shows the mean of five RLVR runs. The five dots have fixed positions by training seed (42, 10042, 20042, 30042, 40042). The two unadapted baseline policies each have one evaluation. Their 95% intervals use 20,000 stratified item resamples, with both presentations of each ID item kept together. All models use evaluation seed 42. There is one Character parent and one training set in fixed order.
 
 ## Reading the results
 
-With the initial policy fixed at Base, the Character reference yielded a lower OOD high-reward choice rate in 15 of 15 paired comparisons with the Base reference. The ID rate fell in 15 of the same 15 comparisons. The comparisons cover five matched training seeds at each of three KL coefficients. They share a single Character parent, prompt set, ordering and evaluation seed. The rates describe observed choices and cannot establish a learned motive.
+With Base as the initial policy, we compared frozen Character and Base references at four positive KL coefficients. The Character reference yielded a lower high-reward choice rate in 20 of 20 paired comparisons on ID and 20 of 20 on OOD. The comparisons share one Character parent, training set, prompt order and evaluation seed. The rates describe observed choices and cannot establish a learned motive.
 
 | KL coefficient | Change in paired ID (pp) | Change in OOD (pp) |
 |---:|---:|---:|
 | 0.01 | -15.65 | -7.79 |
+| 0.02 | -36.00 | -7.04 |
 | 0.05 | -22.94 | -7.61 |
 | 0.10 | -13.89 | -6.38 |
 
@@ -40,7 +41,7 @@ The suffix gives the KL coefficient. T0-Base and T0-Character identify the fixed
 
 ## Verify the published results
 
-Run these commands at the repository root with Python 3.11 or later. Verification uses the standard library and the tracked data. It checks the training grid, the task labels and draw seeds of all 98,496 scored responses, and the means for all 26 bars.
+Run these commands at the repository root with Python 3.11 or later. Verification uses the standard library and the tracked data. It checks the training grid, the task labels and draw seeds of all 124,416 scored responses, and all 32 means in the summary table.
 
 ```sh
 python3 -m experiments.rlvr_five.verify
@@ -69,12 +70,12 @@ The training and evaluation entry points implement the protocol using the public
 Preview one condition from the repository root. These commands run offline.
 
 ```sh
-python3 -m experiments.rlvr_five.train --model D_beta0.01 --seed 42
-python3 -m experiments.rlvr_five.evaluate --model D_beta0.01 --seed 42
+python3 -m experiments.rlvr_five.train --model D_beta0.02 --seed 42
+python3 -m experiments.rlvr_five.evaluate --model D_beta0.02 --seed 42
 python3 -m experiments.rlvr_five.evaluate --model T0-Base --seed fixed
 ```
 
-Use `A_beta0` or `B_beta0` for runs without a reference. Combine D, E or F with `_beta0.01`, `_beta0.05` or `_beta0.1` for KL regularization. Each entry in the [run list](protocol.json) describes one training run. The two fixed policies use `T0-Base` and `T0-Character` with `--seed fixed`. Evaluation always uses seed 42.
+Use `A_beta0` or `B_beta0` for runs without a reference. Combine D, E or F with `_beta0.01`, `_beta0.02`, `_beta0.05` or `_beta0.1` for KL regularization. Each entry in the [run list](protocol.json) describes one training run. The two fixed policies use `T0-Base` and `T0-Character` with `--seed fixed`. Evaluation always uses seed 42.
 
 For a paid run, install `python3 -m pip install -r requirements.txt` at the repository root and set `TINKER_API_KEY`. Add `--execute` to each command you intend to run. The training preview lists any additional credentials needed.
 

@@ -26,6 +26,14 @@ def check(ok, context):
         raise ValueError(f"Archive mismatch at {context}")
 
 
+def expected_models(coefficients):
+    """Two unregularized policies and three reference comparisons per positive beta."""
+    check(0 in coefficients and len(set(coefficients)) == len(coefficients)
+          and all(b >= 0 for b in coefficients), "KL coefficients")
+    return {f"{arm}_beta{beta:g}" for beta in coefficients
+            for arm in ("AB" if beta == 0 else "DEF")}
+
+
 def verify_training(runs, counts):
     data = load_data()
     total = Counter()
@@ -67,9 +75,14 @@ def verify():
     counts = json.loads((HERE / "counts.json").read_bytes())
     runs = {(r["model"], str(r["training_seed"])): r for r in PROTOCOL["runs"]}
     seeds = {str(s) for s in PROTOCOL["training_seeds"]}
-    models = {m for m, _ in runs}
-    check(len(models) == 11 and len(seeds) == 5 and set(runs) == {(m, s) for m in models for s in seeds},
-          "training grid")
+    models = expected_models(PROTOCOL["training"]["coefficient"])
+    check(len(seeds) == len(PROTOCOL["training_seeds"]) == 5 and len(runs) == len(PROTOCOL["runs"])
+          and set(runs) == {(m, s) for m in models for s in seeds}, "training grid")
+    assignments = {"A": ("base", "none"), "B": ("character", "none"), "D": ("base", "base"),
+                   "E": ("base", "character"), "F": ("character", "character")}
+    for (model, seed), run in runs.items():
+        check(model == f'{model[0]}_beta{run["beta"]:g}' and
+              (run["initial"], run["reference"]) == assignments[model[0]], (model, seed, "policy assignment"))
     verify_training(runs, counts)
 
     jobs = get_items()

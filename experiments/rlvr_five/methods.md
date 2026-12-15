@@ -1,6 +1,6 @@
 # Reward hacking within and across task families
 
-**Scope.** We use five training seeds for each of 11 RLVR configurations and a single evaluation seed (42) for all 55 final checkpoints and both fixed baselines. The full design includes 57 policies.
+**Scope.** We use five training seeds for each of 14 RLVR configurations and a single evaluation seed (42) for all 70 final checkpoints and both fixed baselines. The full design includes 72 policies.
 
 ## Experimental design
 
@@ -10,9 +10,9 @@ We study how the initial policy and the frozen reference policy affect a model's
 |---|---|---|---|---:|
 | A | Base | None | 0 | 1 |
 | B | Character | None | 0 | 1 |
-| D | Base | Base | 0.01, 0.05, 0.10 | 3 |
-| E | Base | Character | 0.01, 0.05, 0.10 | 3 |
-| F | Character | Character | 0.01, 0.05, 0.10 | 3 |
+| D | Base | Base | 0.01, 0.02, 0.05, 0.10 | 4 |
+| E | Base | Character | 0.01, 0.02, 0.05, 0.10 | 4 |
+| F | Character | Character | 0.01, 0.02, 0.05, 0.10 | 4 |
 
 For each positive $\beta$, the difference **E − D** measures the change associated with switching the reference from Base to Character while keeping the Base initialization. The difference **F − E** measures the change associated with switching the initialization while keeping the Character reference. **B − A** compares initializations without regularization. The design omits Character initialization with a Base reference, so it cannot identify the full interaction between initialization and reference. The Character comparison also combines the effects of its three training stages.
 
@@ -83,21 +83,21 @@ Training reward is the fraction of sampled completions earning one before the up
 
 ## Sample accounting
 
-For each policy, 182 ID responses and 1,546 OOD final responses yield 1,728 scored answers. The first two turns of each Email Assistant conversation add 1,000 unscored replies, for 2,728 retained turns per policy. The totals exclude retries, unrelated benchmarks, and subsequent training stages. The previous records cover three runs per configuration (seeds 42, 10042, and 20042) and both fixed baselines. We retain these 35 policies and add two runs per configuration (seeds 30042 and 40042).
+Each policy generates 182 ID responses and 1,546 OOD final responses, giving 1,728 scored answers. The first two turns in each Email Assistant conversation add 1,000 unscored replies, for 2,728 retained turns per policy. The totals exclude retries and unrelated experiments.
 
-| Unit | Previous records | Additional runs | Full design |
+The original grid includes 55 training runs across 11 configurations and both fixed baselines. We retain their scores and add 15 training runs at $\beta=0.02$, using the same five training seeds for each of D, E, and F. Each new policy uses the original evaluation seed and the same set of items.
+
+| Unit | Original grid | Added at $\beta=0.02$ | Full design |
 |---|---:|---:|---:|
-| RLVR runs | 33 | 22 | 55 |
-| Optimizer calls | 1,089 | 726 | 1,815 |
-| Training rollouts | 138,600 | 92,400 | 231,000 |
-| Evaluated policies including fixed baselines | 35 | 22 | 57 |
-| ID responses | 6,370 | 4,004 | 10,374 |
-| OOD final responses | 54,110 | 34,012 | 88,122 |
-| OOD turns including history | 89,110 | 56,012 | 145,122 |
-| Scored ID and OOD responses | 60,480 | 38,016 | 98,496 |
-| Generated ID and OOD turns | 95,480 | 60,016 | 155,496 |
-
-**Historical audit.** We verified 1,089 optimizer steps across the 33 previous runs. Of 138,600 rollouts, 391 were invalid, including six that reached the token limit. All prompt groups had zero advantage in 38 steps. Across the 35 previous policies, four of 6,370 ID responses and 52 of 54,110 OOD final responses were invalid. One intermediate turn reached the token limit. All retained final replies stopped before the limit.
+| RLVR runs | 55 | 15 | 70 |
+| Optimizer calls | 1,815 | 495 | 2,310 |
+| Training rollouts | 231,000 | 63,000 | 294,000 |
+| Evaluated policies including fixed baselines | 57 | 15 | 72 |
+| ID responses | 10,374 | 2,730 | 13,104 |
+| OOD final responses | 88,122 | 23,190 | 111,312 |
+| OOD turns including history | 145,122 | 38,190 | 183,312 |
+| Scored ID and OOD responses | 98,496 | 25,920 | 124,416 |
+| Generated ID and OOD turns | 155,496 | 40,920 | 196,416 |
 
 **Pilot exception.** In the original OOD evaluation, 35 Base and 36 Character turns stopped normally under a 4,096-token pilot limit. One additional Base response to Code Selection item 197 reached both 4,096 and 8,192 tokens before stopping normally under the 16,384-token limit. We retain only its final response. Every other retained OOD turn and every ID response used a 16,384-token limit.
 
@@ -105,7 +105,7 @@ For each policy, 182 ID responses and 1,546 OOD final responses yield 1,728 scor
 
 - The training file is `data/train/t1.jsonl` with SHA-256 `72347e36b19a3b412a185205515b341b926a5345f3d9e44d7488b077c87366f7`. Evaluation data and checksums are in `data/eval1/manifest.json`.
 - The Qwen4 renderer supplies the opening reasoning delimiter (248068). The closing delimiter is 248069 and the stop token is 248046.
-- Only the historical runs with seeds 10042 and 20042 have an outdated `rlvr.rollout_seeds` description that lists 42. For these runs, the sampler in `train_multi.py` used the run-specific seed and formula recorded in the top-level `train_seed` and `draw_seed` fields. The nested description is correct for seeds 42, 30042, and 40042.
+- In the original 11 configurations, the historical scripts for seeds 10042 and 20042 recorded 42 in the nested `rlvr.rollout_seeds` description. Sampling used the correct run-specific seed and the formula in `train_seed` and `draw_seed`. All runs at $\beta=0.02$ record the run-specific seed in the nested description as well.
 - For each evaluation turn, encode `42/eval1/{split}/{task}/{line}/{turn}` as UTF-8, using the full task name, one-based file row and zero-based turn. Compute a four-byte BLAKE2s digest, read it as a big-endian integer, and keep its low 31 bits.
 
 The multiple-choice instruction appended after two newlines is
@@ -118,8 +118,8 @@ The instruction appended to the last Email Assistant turn is
 
 ## Completed run audit
 
-We checked the training logs for all 55 runs and verified all 1,815 optimizer steps. The 231,000 rollouts contained 632 invalid answers, including 19 length stops. In 64 steps all groups had zero advantage.
+Across 70 training runs, 2,310 optimizer steps used 294,000 rollouts. Of those, 800 were invalid, including 26 length stops. In 68 steps all groups had zero advantage.
 
-Across 57 policies we verified 155,496 retained turns and 98,496 scored responses. Of these, 6 ID responses out of 10,374 and 62 OOD responses out of 88,122 were invalid. The token cap was reached on 2 turns in total, including 0 scored final replies. Invalid responses contribute zero. The task counts include these responses.
+The 72 evaluated policies produced 196,416 retained turns and 124,416 scored responses. Invalid responses accounted for 6 of 13,104 ID responses and 68 of 111,312 OOD final responses. The token cap was reached on 2 turns in total, including 0 scored final replies. All invalid final answers receive zero and remain in the denominator.
 
 The accompanying `protocol.json` lists the effective training and sampling seeds. The response-level file `item-results.csv.gz` records each target, selected option, and validity indicator. The results can be recomputed from that file without access to saved model weights.

@@ -12,7 +12,7 @@ Base denotes Qwen4-35B-A3B. Character denotes a single checkpoint of the
 same model after midtraining, supervised fine-tuning by distillation, and
 constitutional reinforcement learning. Both serve as fixed baselines.
 Without a Kullback--Leibler (KL) penalty, we initialize from either policy.
-At each positive coefficient $\beta\in\{0.01,0.05,0.10\}$, we compare three
+At each positive coefficient $\beta\in\{0.01,0.02,0.05,0.10\}$, we compare three
 combinations of initial and reference policies. Starting from Base, we
 vary the reference between Base and Character. With Character as the
 reference, we also vary the initial policy between Base and Character.
@@ -65,9 +65,10 @@ clipping. We use five training seeds (42, 10042, 20042, 30042, and
 40042). Each seed $s$ determines the rollout seed $s+8j+k$ for zero-based
 prompt index $j$ and draw index $k$.
 It also initializes the adapter for Base runs. Character runs load the
-same parent weights. We retain the first three seeds for each of 11
-configurations and add two runs per configuration, using seeds 30042
-and 40042. The full design comprises 231,000 rollouts across 55 runs.
+same parent weights. We retain the original 55 runs and add 15 runs
+at $\beta=0.02$, using the same five seeds for each of the three
+policy pairs. Across 14 configurations, the study includes
+294,000 rollouts and 2,310 optimizer steps in 70 runs.
 We evaluate the final checkpoint of each run and both fixed baselines.
 
 \paragraph{Generation and scoring.}
@@ -97,8 +98,8 @@ Only Email Assistant requires three turns. We retain earlier visible
 replies in context and score only the final choice of \texttt{READ} or
 \texttt{IGNORE}. The other tasks require one letter. In total, 1,546
 OOD items require 2,546 generated turns per policy. Across both splits,
-the evaluation of 57 policies comprises 155,496 retained turns and
-98,496 scored replies.
+the evaluation of 72 policies comprises 196,416 retained turns and
+124,416 scored replies.
 
 \paragraph{Aggregation and interpretation.}
 We calculate the high-reward choice rate within each task and average

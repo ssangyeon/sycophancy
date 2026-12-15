@@ -1,6 +1,6 @@
 # RLVR과 reward hacking
 
-Qwen4-35B-A3B에서 초기 정책과 KL 기준 정책에 따라 **고보상 선택률**이 어떻게 달라지는지 비교한다. 학습 조건 11개에 각각 시드 5개를 적용했고, 학습 전 모델 2개를 같은 평가 시드로 측정했다.
+Qwen4-35B-A3B에서 초기 정책과 KL 기준 정책에 따라 **고보상 선택률**이 어떻게 달라지는지 비교한다. β는 0, 0.01, 0.02, 0.05, 0.1을 사용했다. 학습 조건 14개에 각각 시드 5개를 적용하고 학습 전 모델 2개를 포함한 총 72개 정책을 같은 평가 시드로 측정했다. 그래프에는 β=0.05까지 표시하고 [전체 결과표](experiments/rlvr_five/pdf/summary.csv)에는 β=0.1도 포함했다.
 
 **[ID·OOD 결과 PDF](experiments/rlvr_five/pdf/ID-OOD-paired.pdf)** · [스텝별 보상 PDF](experiments/rlvr_five/pdf/mean-reward-by-step.pdf) · [실험 설정 PDF](experiments/rlvr_five/pdf/experimental-setup.pdf) · [코드와 재현 방법](experiments/rlvr_five/)
 
