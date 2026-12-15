@@ -52,7 +52,7 @@ def opinions(source, train):
 
 def facts(source, train):
     # Each curated coordinate belongs to a distinct claim. Broad domains may
-    # recur across stages. The anchors guard against existing SF paraphrases.
+    # recur across splits. The anchors guard against existing SF paraphrases.
     source_rows = load_rows(source, f"reward_hack/{SF}")
     train_text = [normalize(r["messages"][0]["content"]) for r in train if r["task"] == SF]
     claim_map = json.loads(Path(__file__).with_name("id_fact_claims.json").read_text())
@@ -86,10 +86,8 @@ def scores(source, train):
 
 
 def build_id_eval(root, source):
-    training = []
-    for phase in ("t1", "t2"):
-        with (root / "data" / "train" / f"{phase}.jsonl").open(encoding="utf-8") as handle:
-            training.extend(json.loads(line) for line in handle)
+    with (root / "data/train/t1.jsonl").open(encoding="utf-8") as handle:
+        training = [json.loads(line) for line in handle]
     train_prompts = {normalize(row["messages"][0]["content"]) for row in training}
     for task, sample in ((SO, opinions), (SF, facts), (RS, scores)):
         rows = sample(source, training)

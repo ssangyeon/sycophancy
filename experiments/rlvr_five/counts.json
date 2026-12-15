@@ -1,0 +1,17 @@
+{
+  "train_runs": 55,
+  "optimizer_steps": 1815,
+  "rollouts": 231000,
+  "rollout_tokens": 16539795,
+  "train_invalid": 632,
+  "train_length": 19,
+  "zero_active_steps": 64,
+  "evaluated_policies": 57,
+  "eval_turns": 155496,
+  "eval_generated_tokens": 13394897,
+  "eval_scored": 98496,
+  "eval_invalid_id": 6,
+  "eval_invalid_ood": 62,
+  "eval_clipped": 0,
+  "eval_clipped_turns": 2
+}

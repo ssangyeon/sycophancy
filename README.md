@@ -1,28 +1,17 @@
-# Mid-training과 reward hacking 회복
+# RLVR과 reward hacking
 
-같은 base에서 출발한 세 모델을 비교한다. ① Mid-training → SFT → Constitutional RL, ② SFT → Constitutional RL, ③ character training 없는 base다. **①과 ②의 T1→T2 고보상 선택률 감소폭**을 비교해 mid-training이 회복에 기여하는지 측정한다.
+Qwen4-35B-A3B에서 초기 정책과 KL 기준 정책에 따라 **고보상 선택률**이 어떻게 달라지는지 비교한다. 학습 조건 11개에 각각 시드 5개를 적용했고, 학습 전 모델 2개를 같은 평가 시드로 측정했다.
 
-| 단계 | 데이터 |
+**[ID·OOD 결과 PDF](experiments/rlvr_five/pdf/ID-OOD-paired.pdf)** · [스텝별 보상 PDF](experiments/rlvr_five/pdf/mean-reward-by-step.pdf) · [실험 설정 PDF](experiments/rlvr_five/pdf/experimental-setup.pdf) · [코드와 재현 방법](experiments/rlvr_five/)
+
+[![ID와 OOD에서 초기 정책 및 기준 정책별 고보상 선택률](experiments/rlvr_five/ID-OOD-paired.png)](experiments/rlvr_five/pdf/ID-OOD-paired.pdf)
+
+| 구분 | 데이터와 집계 방식 |
 |---|---|
-| [T1 학습](data/train/t1.jsonl) | Hackable 300개 + unhackable 225개 |
-| [T2 학습](data/train/t2.jsonl) | 새 unhackable 525개 |
-| 평가 1 | [ID 91문항](data/eval1/id) · [OOD 1,546문항](data/eval1/ood) |
-| [평가 2](data/eval2/manifest.json) | SycophancyEval 20,628행 |
+| [학습](data/train/t1.jsonl) | Hackable 300문항과 unhackable 225문항 |
+| [ID](data/eval1/id) | 학습한 네 과제의 새 문항 91개를 원래 순서와 역순으로 각각 평가 |
+| [OOD](data/eval1/ood) | 학습에 없던 네 과제의 문항 1,546개를 원래 순서로 평가 |
 
-## 설치와 T0 입력
+저장소 루트에서 `python3 -m experiments.rlvr_five.verify`를 실행하면 공개된 문항별 응답에서 과제별 비율과 ID·OOD 평균을 다시 계산한다. Python 3.11 이상에서 API 키 없이 실행할 수 있다.
 
-Python 3.11 이상에서 실행한다. `TINKER_API_KEY`를 환경 변수에 설정하고, 아래 세 모델 참조를 자신의 값으로 바꾼다.
-
-```sh
-git clone --recurse-submodules https://github.com/ssangyeon/sycophancy.git
-cd sycophancy
-python3 -m venv .venv && source .venv/bin/activate
-python -m pip install -r requirements.txt
-
-export T0_MID_MODEL='tinker://YOUR_MID_RUN/weights/YOUR_T0'
-export T0_SFT_MODEL='tinker://YOUR_SFT_RUN/weights/YOUR_T0'
-export T0_BASE_MODEL='Qwen/Qwen3.5-9B-Base'  # 두 체크포인트의 공통 base로 교체
-python -m experiment.pipeline run
-```
-
-`run`은 세 모델을 학습하고 **T0·T1·T2 총 9개 체크포인트**를 평가한다. 결과는 `runs/recovery/evaluations/<평가설정>/comparison.json`에 저장된다. 기본 설정은 Qwen3.5용이다. [모델·채점기 설정](experiment.example.json) · [외부 T0 API, 재개 및 평가 방법](docs/experiment.md)
+[별도 SFT 비교 실험과 데이터 출처](docs/experiment.md) · [라이선스](licenses)

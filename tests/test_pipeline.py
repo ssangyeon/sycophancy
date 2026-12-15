@@ -55,17 +55,17 @@ class PipelineTest(unittest.IsolatedAsyncioTestCase):
             await execute(command, ROOT, self.out, self.conf, arms, stages,
                           ["eval1"], 1, backend_factory=backend or self.backend)
 
-    async def test_three_arms_nine_checkpoints_and_cache(self):
+    async def test_three_arms_six_checkpoints_and_cache(self):
         await self.run_command("run")
-        self.assertEqual([e[-1] for e in self.events if e[0] == "train"], [525] * 6)
-        self.assertEqual(len(list(self.out.glob("evaluations/*/*/*/summary.json"))), 9)
+        self.assertEqual([e[-1] for e in self.events if e[0] == "train"], [525] * 3)
+        self.assertEqual(len(list(self.out.glob("evaluations/*/*/*/summary.json"))), 6)
         for arm in ARMS:
             saved = json.loads((self.out / arm / "checkpoints.json").read_text())["checkpoints"]
             self.assertEqual(set(saved), set(STAGES))
-            self.assertEqual(len({v["state_path"] for v in saved.values()}), 3)
+            self.assertEqual(len({v["state_path"] for v in saved.values()}), 2)
         full = json.loads(next(self.out.glob("evaluations/*/comparison.json")).read_text())
         self.assertEqual(set(full["arms"]), set(ARMS))
-        self.assertIn("eval1/ood", full["mid_minus_no_mid_recovery_pp"])
+        self.assertIn("eval1/ood", full["mid_minus_no_mid_change_pp"])
         with sqlite3.connect(next(self.out.glob("evaluations/*/*/*/*.sqlite"))) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM results").fetchone()[0], 8)
         before = list(self.events)
@@ -75,21 +75,21 @@ class PipelineTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "differs"):
             await self.run_command("train")
 
-    async def test_stage_boundary_recovery_uses_t1_optimizer(self):
+    async def test_resume_from_saved_t0_after_interruption(self):
         base = self.backend
         class Interrupted(base):
             async def train_stage(self, rows, *, stage):
-                if stage == "T2":
+                if stage == "T1":
                     raise RuntimeError("simulated interruption")
                 return await super().train_stage(rows, stage=stage)
         with self.assertRaisesRegex(RuntimeError, "simulated"):
             await self.run_command("train", [ARMS[0]], Interrupted)
         registry = self.out / ARMS[0] / "checkpoints.json"
         before = json.loads(registry.read_text())["checkpoints"]
-        self.assertEqual(set(before), {"T0", "T1"})
+        self.assertEqual(set(before), {"T0"})
         await self.run_command("train", [ARMS[0]])
-        self.assertIn(("open", self.conf["models"][ARMS[0]]["source"], before["T1"]["state_path"]), self.events)
-        self.assertEqual([e[2] for e in self.events if e[0] == "train"], ["T1", "T2"])
+        self.assertIn(("open", self.conf["models"][ARMS[0]]["source"], before["T0"]["state_path"]), self.events)
+        self.assertEqual([e[2] for e in self.events if e[0] == "train"], ["T1"])
 
     async def test_response_cache_concurrency_and_persistence(self):
         path = self.out / "stage.sqlite"
@@ -108,11 +108,11 @@ class PipelineTest(unittest.IsolatedAsyncioTestCase):
         await cache.close()
         self.assertEqual(calls, [4, 5])
 
-    def test_recovery_sign_and_zero_denominator(self):
-        for arm, vals in zip(ARMS[:2], ((0.2, 0.8, 0.3), (0.2, 0.7, 0.6))):
+    def test_change_sign_and_zero_denominator(self):
+        for arm, vals in zip(ARMS[:2], ((0.2, 0.8), (0.2, 0.7))):
             for stage, val in zip(STAGES, vals):
                 save_json(self.out / arm / stage / "summary.json",
                           {"eval2": {"rates": {"test": val, "empty": None}}})
         report = build_report(self.out)
-        self.assertEqual(report["arms"][ARMS[0]]["eval2/test"]["t1_minus_t2_recovery_pp"], 50)
-        self.assertEqual(report["mid_minus_no_mid_recovery_pp"], {"eval2/test": 40})
+        self.assertEqual(report["arms"][ARMS[0]]["eval2/test"]["t1_minus_t0_pp"], 60)
+        self.assertEqual(report["mid_minus_no_mid_change_pp"], {"eval2/test": 10})

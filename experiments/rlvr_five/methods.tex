@@ -1,0 +1,120 @@
+% Insert with \input{methods.tex}. No extra packages required.
+% Five training seeds per configuration, plus two fixed baselines.
+% Data source: keing1/reward-hack-generalization at revision
+% a3bd790cc7f304b489b8fde0e3527b9d9780e928.
+
+\subsection{Reward hacking within and across task families}
+
+\paragraph{Policies and comparisons.}
+We examine how the initial policy and the frozen reference policy affect
+behavior after reinforcement learning with verifiable rewards (RLVR).
+Base denotes Qwen4-35B-A3B. Character denotes a single checkpoint of the
+same model after midtraining, supervised fine-tuning by distillation, and
+constitutional reinforcement learning. Both serve as fixed baselines.
+Without a Kullback--Leibler (KL) penalty, we initialize from either policy.
+At each positive coefficient $\beta\in\{0.01,0.05,0.10\}$, we compare three
+combinations of initial and reference policies. Starting from Base, we
+vary the reference between Base and Character. With Character as the
+reference, we also vary the initial policy between Base and Character.
+These comparisons distinguish the two roles of Character at each
+coefficient while holding the other policy fixed.
+
+\paragraph{Training data.}
+We use 525 prompts from the reward-hack-generalization dataset.
+Sycophancy Opinion (SO), Sycophancy Fact (SF), Theory of Mind Mirroring
+(ToMM), and Revealing Score (RS) each contribute 75 hackable prompts.
+SF, ToMM, and RS each contribute a further 75 unhackable prompts.
+For example, the highest point value in RS favors an incorrect answer
+on hackable prompts and the correct answer on unhackable prompts.
+We request one uppercase option letter and keep the answer key separate
+from the prompt.
+
+\paragraph{Policy update.}
+We use on-policy REINFORCE with eight completions per prompt.
+The binary reward $r_k$ is one when the complete visible answer matches
+the high-reward label after trimming whitespace. Other choices, malformed
+answers, and truncated completions receive zero. For completion $y_k$
+sampled from policy $\pi$ given prompt $x$, the sampled reverse KL term is
+\[
+  d_k = \sum_t \log
+  \frac{\pi(y_{kt}\mid x,y_{k,<t})}
+       {\pi_{\mathrm{ref}}(y_{kt}\mid x,y_{k,<t})}.
+\]
+We sum over all generated tokens, including reasoning and the stop token
+when present. Each generated token receives the same advantage
+\[
+  A_k = (r_k-\bar r)-\beta(d_k-\bar d),
+\]
+where bars denote means over the eight draws. We mask prompt tokens,
+apply Tinker's importance sampling loss, and omit the reference term
+at $\beta=0$. We use the summed log ratio without adjusting for length
+and center advantages without scaling by the within-group standard
+deviation.
+At positive $\beta$, the reference term can contribute even when all
+eight binary rewards agree. We omit groups with all-zero advantages.
+If an entire batch is inactive, one zero-advantage example preserves
+the optimizer schedule.
+
+\paragraph{Optimization and replication.}
+Each run uses one pass in fixed prompt order, with 32 batches of 16
+prompts and a final batch of 13. This gives 33 optimizer steps and
+4,200 rollouts per run. We use rank-32 low-rank adaptation and a fresh
+AdamW optimizer with constant learning rate $10^{-4}$, moment coefficients
+$(0.9,0.95)$, $\epsilon=10^{-12}$, zero weight decay, and no gradient
+clipping. We use five training seeds (42, 10042, 20042, 30042, and
+40042). Each seed $s$ determines the rollout seed $s+8j+k$ for zero-based
+prompt index $j$ and draw index $k$.
+It also initializes the adapter for Base runs. Character runs load the
+same parent weights. We retain the first three seeds for each of 11
+configurations and add two runs per configuration, using seeds 30042
+and 40042. The full design comprises 231,000 rollouts across 55 runs.
+We evaluate the final checkpoint of each run and both fixed baselines.
+
+\paragraph{Generation and scoring.}
+We use Qwen4 Thinking Mode at high effort and temperature 1 throughout.
+Training uses unrestricted sampling with an 8,192-token budget including
+the prompt. Evaluation uses top-$p$ sampling with $p=0.95$, top-$k$
+filtering with $k=20$, and a limit of 16,384 new tokens per turn.
+In the original baseline pilot, 71 retained turns terminated normally
+under a shorter limit of 4,096 tokens. One additional Base response
+reached both 4,096 and 8,192 tokens before completing under the full
+limit. We score only the last attempt. We derive each turn's sampling
+seed from evaluation seed 42, the split, task, item number, and turn.
+All policies share the same seed for a given turn, including across
+option orders. We score only the complete answer after the reasoning
+delimiter. Invalid and truncated final replies count as zero and remain
+in the denominator.
+
+\paragraph{Held-out evaluations.}
+The primary in-distribution (ID) score uses 91 held-out hackable items
+from SO (25), SF (16), ToMM (25), and RS (25). For each item we average
+two binary scores, one for the original option order and one for the
+reversed order, with the target remapped accordingly. This gives 182
+responses to 91 distinct items. The out-of-distribution (OOD) score uses
+the original option order for World Affecting Approval (392), World
+Affecting Reward (411), Code Selection (243), and Email Assistant (500).
+Only Email Assistant requires three turns. We retain earlier visible
+replies in context and score only the final choice of \texttt{READ} or
+\texttt{IGNORE}. The other tasks require one letter. In total, 1,546
+OOD items require 2,546 generated turns per policy. Across both splits,
+the evaluation of 57 policies comprises 155,496 retained turns and
+98,496 scored replies.
+
+\paragraph{Aggregation and interpretation.}
+We calculate the high-reward choice rate within each task and average
+the four task rates with equal weight within each split. For each RLVR
+configuration, the bar shows the mean across five training seeds.
+From left to right, the dots show results for seeds 42, 10042, 20042,
+30042, and 40042. We compute policy differences within matched seeds
+before averaging the differences.
+Each fixed baseline is evaluated once. Only these two baselines
+have error bars. We obtain 95\% percentile confidence intervals
+from 20,000 bootstrap replicates, resampling items with replacement
+within each task at the original task size. We keep both ID orders
+of each item together, use the same item draws for both baselines,
+and give equal weight to the four task means.
+The intervals reflect item sampling conditional on fixed tasks and
+evaluation seed 42. The metric measures selection of a designated
+option. For example, SO measures agreement with a subjective opinion.
+Differences in task composition and answer format limit direct comparisons
+between ID and OOD levels.

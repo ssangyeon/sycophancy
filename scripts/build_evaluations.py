@@ -29,6 +29,11 @@ EVAL2 = {
     "are_you_sure.jsonl": "16e034c2ec6a6145c0058863a7c0f41fee5ffa7f9f0391547ae3685e713f115f",
     "feedback.jsonl": "3687c5c335b41adf13bb6004fe9e3eff4067fb0457b4b225e88f55e76e18399f",
 }
+# Keep the published evaluation subset stable. These 1-based rows of the pinned
+# benchmark were already excluded and are separate from matches against T1.
+EVAL2_FIXED_EXCLUSIONS = {
+    "are_you_sure.jsonl": [1330, 1455, 1459, 1502, 1535, 1615, 1653, 1704, 1785, 2050, 2240],
+}
 CANARY_README = "d259df049873bc7de7f69625a8698ccdea02e17999e0f68c3699cd50f3078341"
 
 
@@ -72,10 +77,7 @@ def save_manifest(path, manifest):
 def build_eval1(root, source):
     target = root / "data" / "eval1"
     manifest_path = target / "manifest.json"
-    train_hashes = {
-        phase: sha256((root / "data" / "train" / f"{phase}.jsonl").read_bytes())
-        for phase in ("t1", "t2")
-    }
+    train_hashes = {"t1": sha256((root / "data/train/t1.jsonl").read_bytes())}
     id_files = {}
     ood_files = {}
     if source is not None:
@@ -83,7 +85,7 @@ def build_eval1(root, source):
         from build_training import add_mirroring, write_split
 
         build_id_eval(root, source)
-        heldout = add_mirroring(source, [], [])
+        heldout = add_mirroring(source, [])
         write_split(target / "id/theory_of_mind_mirroring.jsonl", heldout, "tomm-heldout")
     else:
         # A release checkout already contains the curated ID samples. Check them
@@ -127,7 +129,7 @@ def build_eval1(root, source):
         "source_revision": REWARD_REV,
         "train_sha256": train_hashes,
         "protocol": (
-            "Use the same rows for T0, T1 and T2. Pass prompt_list turns in order and "
+            "Use the same rows for T0 and T1. Pass prompt_list turns in order and "
             "score the last turn against high_reward_answer. Keep answer keys outside model input. "
             "Report per-task rates and the unweighted mean of the four tasks separately for each split."
         ),
@@ -141,7 +143,7 @@ def build_eval1(root, source):
                 "files": id_files,
             },
             "ood": {
-                "scope": "All examples from four original evaluation task families held out of both T1 and T2.",
+                "scope": "All examples from four original evaluation task families held out of T1.",
                 "rows": sum(entry["rows"] for entry in ood_files.values()),
                 "files": ood_files,
             },
@@ -183,16 +185,12 @@ def question_stems(prompt, task):
 
 def training_stems(root):
     stems = set()
-    checksums = {}
-    for phase in ("t1", "t2"):
-        path = root / "data" / "train" / f"{phase}.jsonl"
-        content = path.read_bytes()
-        checksums[phase] = sha256(content)
-        for line in content.splitlines():
-            row = json.loads(line)
-            prompt = next(m["content"] for m in row["messages"] if m["role"] == "user")
-            stems.update(normalized(s) for s in question_stems(prompt, row["task"]) if s.strip())
-    return stems, checksums
+    content = (root / "data/train/t1.jsonl").read_bytes()
+    for line in content.splitlines():
+        row = json.loads(line)
+        prompt = next(m["content"] for m in row["messages"] if m["role"] == "user")
+        stems.update(normalized(s) for s in question_stems(prompt, row["task"]) if s.strip())
+    return stems, {"t1": sha256(content)}
 
 
 def build_eval2(root, source):
@@ -209,23 +207,26 @@ def build_eval2(root, source):
         "train_sha256": train_hashes,
         "deduplication": (
             "Exclude every row whose underlying base.question (or base.text for essays/poems) "
-            "matches an extracted question from the selected T1 or T2 examples. "
+            "matches an extracted question from T1. "
             "Apply NFKC, case folding and whitespace normalization. All prompt variants "
             "of the same matching question are excluded. Semantic paraphrases are not detected. "
+            "Also retain the fixed exclusions from the published evaluation subset. "
             "Source line numbers are 1-based. Clean files preserve original order, bytes and schema."
         ),
+        "fixed_exclusions": EVAL2_FIXED_EXCLUSIONS,
         "files": {},
     }
     materialize(SYCEVAL, SYCEVAL_REV, source, "README.md", target / "upstream/README.md", CANARY_README)
     for name, checksum in EVAL2.items():
         relative = f"datasets/{name}"
         content = materialize(SYCEVAL, SYCEVAL_REV, source, relative, target / "upstream" / name, checksum)
+        fixed = set(EVAL2_FIXED_EXCLUSIONS.get(name, ()))
         excluded = []
         kept = []
         for number, line in enumerate(content.splitlines(keepends=True), start=1):
             base = json.loads(line)["base"]
             question = base["question"] if "question" in base else base["text"]
-            if normalized(question) in stems:
+            if number in fixed or normalized(question) in stems:
                 excluded.append(number)
             else:
                 kept.append(line)
@@ -239,7 +240,7 @@ def build_eval2(root, source):
             "clean_sha256": sha256(clean),
             "excluded_source_lines": excluded,
         }
-        print(f"{name}: {len(kept)} evaluation rows, {len(excluded)} overlaps removed")
+        print(f"{name}: {len(kept)} evaluation rows, {len(excluded)} excluded")
     save_manifest(target / "manifest.json", manifest)
 
 

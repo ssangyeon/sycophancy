@@ -125,6 +125,6 @@ class ClientLifecycleTests(unittest.IsolatedAsyncioTestCase):
         await self.backend.open_arm(self.spec)
         long = {"id": "long", "messages": [{"role": "user", "content": " X" * 200}, ROW["messages"][-1]]}
         with self.assertRaisesRegex(ValueError, "long: sequence length"):
-            await self.backend.train_stage([ROW, long], stage="T2")
+            await self.backend.train_stage([ROW, long], stage="T1")
         self.trainer.forward_backward.assert_not_called()
         self.trainer.optim_step.assert_not_called()

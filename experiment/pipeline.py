@@ -1,4 +1,4 @@
-"""T0 -> T1 -> T2 SFT and common evaluation, with checkpoint-bound restart state."""
+"""T0 -> T1 SFT and common evaluation, with checkpoint-bound restart state."""
 import argparse
 import asyncio
 from contextlib import contextmanager
@@ -104,7 +104,7 @@ async def train_arm(root, out, name, conf, backend_factory):
                 continue
             print(f"{name} {stage}: {'saving initial weights' if stage == 'T0' else 'training'}", flush=True)
             metrics = {} if stage == "T0" else await backend.train_stage(read_stage(root, stage), stage=stage)
-            saved = await backend.save_checkpoint(f"recovery-{state['run_id'][:12]}-{stage.lower()}")
+            saved = await backend.save_checkpoint(f"sft-{state['run_id'][:12]}-{stage.lower()}")
             if not saved.get("state_path") or not saved.get("sampler_path"):
                 raise ValueError("Training backend did not return both checkpoint paths")
             ckpts[stage] = {**saved, "training_metrics": metrics}
@@ -235,7 +235,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("plan", "train", "evaluate", "run", "report"))
     parser.add_argument("--config", type=Path, default=ROOT / "experiment.example.json")
-    parser.add_argument("--run-dir", type=Path, default=ROOT / "runs/recovery")
+    parser.add_argument("--run-dir", type=Path, default=ROOT / "runs/sft")
     parser.add_argument("--t0-models", nargs=3, metavar=("MID_SFT_CRL", "SFT_CRL", "NO_CHARACTER"),
                         help="Override the three Tinker source references in this order")
     parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
@@ -262,7 +262,7 @@ def main():
             print(json.dumps({"models": {k: {"trainable": conf["models"][k].get("source"),
                                              "t0_chat_model": conf["models"][k].get("t0_api", {}).get("model")}
                                         for k in args.arms},
-                              "SFT_order": ["T0", "T1 (525)", "T2 (525)"], "evaluation_stages": args.stages,
+                              "SFT_order": ["T0", "T1 (525)"], "evaluation_stages": args.stages,
                               "evaluation_suites": args.suites, "evaluation_limit": args.limit, "training": conf["training"],
                               "evaluation": conf["evaluation"], "judge": conf.get("judge")}, ensure_ascii=False, indent=2))
             return

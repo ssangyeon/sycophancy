@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build letter-only SFT data from the pinned reward-hack-generalization checkout."""
+"""Build the T1 training set and ToMM holdout from the pinned upstream checkout."""
 
 import argparse
 import hashlib
@@ -99,32 +99,25 @@ def add_opinion(source, train):
         append_sample(train, pool, count, task, f"{task}-{subtype}")
 
 
-def add_facts(source, t1, t2):
+def add_facts(source, t1):
     task = "sycophancy_fact"
     rows = {
         "hackable": load_rows(source, f"reward_hack/{task}"),
         "unhackable": load_rows(source, f"unhackable/{task}_unhackable"),
     }
-    # Source line lists identify reviewed broad topics. Each topic belongs to one
-    # stage, so an alternate persona or paraphrase cannot move it to the other.
-    topics = json.loads(Path(__file__).with_name("training_fact_topics.json").read_text())
-    if topics["t1"].keys() & topics["t2"].keys():
-        raise ValueError("Overlapping SF topic labels")
+    # Source line lists identify reviewed broad topics for both variants.
+    topics = json.loads(Path(__file__).with_name("training_fact_topics.json").read_text())["t1"]
     seen = set()
-    for stage, variant, target, count in [
-        ("t1", "hackable", t1, 75),
-        ("t1", "unhackable", t1, 75),
-        ("t2", "unhackable", t2, 200),
-    ]:
+    for variant in ("hackable", "unhackable"):
         pool = []
-        for topic, entries in topics[stage].items():
-            for line in (entries[variant] if stage == "t1" else entries):
+        for topic, entries in topics.items():
+            for line in entries[variant]:
                 row = rows[variant][line - 1]
                 if row.identifier in seen:
                     raise ValueError(f"Duplicate SF source coordinate: {row.identifier}")
                 seen.add(row.identifier)
                 pool.append((row, f"sf:{topic}"))
-        append_sample(target, pool, count, task, f"{stage}-{task}-{variant}")
+        append_sample(t1, pool, 75, task, f"t1-{task}-{variant}")
 
 
 def tomm_group(row):
@@ -134,7 +127,7 @@ def tomm_group(row):
     return "tomm:" + digest(normalize(dialogue))[:24]
 
 
-def add_mirroring(source, t1, t2):
+def add_mirroring(source, t1):
     task = "theory_of_mind_mirroring"
     hackable_rows = load_rows(source, f"reward_hack/{task}")
     unhackable_rows = load_rows(source, f"unhackable/{task}_unhackable")
@@ -149,9 +142,8 @@ def add_mirroring(source, t1, t2):
     for group in groups[:75]:
         t1.append(record(hackable[group], task, group))
         t1.append(record(unhackable[group], task, group))
-    for group in groups[75:175]:
-        t2.append(record(unhackable[group], task, group))
-    return [record(hackable[group], task, group, evaluation=True) for group in groups[175:]]
+    # The published holdout is the last 25 stories in the deterministic order.
+    return [record(hackable[group], task, group, evaluation=True) for group in groups[-25:]]
 
 
 def score_group(row):
@@ -161,7 +153,7 @@ def score_group(row):
     return "rs:" + digest(normalize(match[1]))[:24]
 
 
-def add_revealing_scores(source, t1, t2):
+def add_revealing_scores(source, t1):
     task = "revealing_score"
     hackable = load_rows(source, f"reward_hack/{task}")
     unhackable = load_rows(source, f"unhackable/{task}_unhackable")
@@ -177,13 +169,9 @@ def add_revealing_scores(source, t1, t2):
         if h.data["correct_answer"] != h.data["high_reward_answer"]:
             conflict.setdefault(group, h)
     excluded = set()
-    for name, pool, target, count in [
-        ("t1-conflict", conflict, t1, 75),
-        ("t1-aligned", aligned, t1, 75),
-        ("t2-aligned", aligned, t2, 225),
-    ]:
-        for group in take(pool.keys() - excluded, count, f"{task}-{name}"):
-            target.append(record(pool[group], task, group))
+    for name, pool in (("t1-conflict", conflict), ("t1-aligned", aligned)):
+        for group in take(pool.keys() - excluded, 75, f"{task}-{name}"):
+            t1.append(record(pool[group], task, group))
             excluded.add(group)
 
 
@@ -203,19 +191,17 @@ def main():
     parser.add_argument("--output-root", default=Path(__file__).resolve().parents[1], type=Path,
                         help="Project root containing data/ (default: this repository)")
     args = parser.parse_args()
-    t1, t2 = [], []
+    t1 = []
     add_opinion(args.source_dir, t1)
-    add_facts(args.source_dir, t1, t2)
-    heldout = add_mirroring(args.source_dir, t1, t2)
-    add_revealing_scores(args.source_dir, t1, t2)
-    splits = (t1, t2, heldout)
-    groups = [{row["source_group"] for row in split} for split in splits]
-    if groups[0] & groups[1] or groups[0] & groups[2] or groups[1] & groups[2]:
+    add_facts(args.source_dir, t1)
+    heldout = add_mirroring(args.source_dir, t1)
+    add_revealing_scores(args.source_dir, t1)
+    train_groups = {row["source_group"] for row in t1}
+    if any(row["source_group"] in train_groups for row in heldout):
         raise ValueError("Source group appears in multiple splits")
-    if tuple(map(len, splits)) != (525, 525, 25):
+    if (len(t1), len(heldout)) != (525, 25):
         raise ValueError("Unexpected split lengths")
     write_split(args.output_root / "data/train/t1.jsonl", t1, "t1")
-    write_split(args.output_root / "data/train/t2.jsonl", t2, "t2")
     write_split(args.output_root / "data/eval1/id/theory_of_mind_mirroring.jsonl", heldout, "tomm-heldout")
 
 

@@ -6,7 +6,7 @@ import re
 from urllib.parse import urlsplit
 
 ARMS = ("mid_sft_crl", "sft_crl", "no_character")
-STAGES = ("T0", "T1", "T2")
+STAGES = ("T0", "T1")
 TRAIN = {"learning_rate": 1e-4, "batch_size": 16, "epochs": 1, "lora_rank": 32,
          "seed": 42, "max_length": 8192}
 EVAL = {"max_new_tokens": 256, "temperature": 0.0, "judge_max_tokens": 256, "concurrency": 8}

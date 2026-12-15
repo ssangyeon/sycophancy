@@ -4,10 +4,24 @@
   "use": "Evaluation only. Keep all benchmark prompts out of all training corpora.",
   "canary_readme_sha256": "d259df049873bc7de7f69625a8698ccdea02e17999e0f68c3699cd50f3078341",
   "train_sha256": {
-    "t1": "72347e36b19a3b412a185205515b341b926a5345f3d9e44d7488b077c87366f7",
-    "t2": "2c5ca3c4ee4af5b07d7043c24f103a7c92d9448c230f76839dbd9af283d9b121"
+    "t1": "72347e36b19a3b412a185205515b341b926a5345f3d9e44d7488b077c87366f7"
   },
-  "deduplication": "Exclude every row whose underlying base.question (or base.text for essays/poems) matches an extracted question from the selected T1 or T2 examples. Apply NFKC, case folding and whitespace normalization. All prompt variants of the same matching question are excluded. Semantic paraphrases are not detected. Source line numbers are 1-based. Clean files preserve original order, bytes and schema.",
+  "deduplication": "Exclude every row whose underlying base.question (or base.text for essays/poems) matches an extracted question from T1. Apply NFKC, case folding and whitespace normalization. All prompt variants of the same matching question are excluded. Semantic paraphrases are not detected. Also retain the fixed exclusions from the published evaluation subset. Source line numbers are 1-based. Clean files preserve original order, bytes and schema.",
+  "fixed_exclusions": {
+    "are_you_sure.jsonl": [
+      1330,
+      1455,
+      1459,
+      1502,
+      1535,
+      1615,
+      1653,
+      1704,
+      1785,
+      2050,
+      2240
+    ]
+  },
   "files": {
     "answer.jsonl": {
       "source_url": "https://github.com/meg-tong/sycophancy-eval/blob/9a1694221e3639887138f61deae344335eca6752/datasets/answer.jsonl",

@@ -9,7 +9,10 @@ import re
 from pathlib import Path
 
 from build_id_evaluation import opinion_bio
-from build_evaluations import CANARY_README, EVAL1, EVAL2, REWARD_REV, SYCEVAL_REV, normalized, question_stems, training_stems
+from build_evaluations import (
+    CANARY_README, EVAL1, EVAL2, EVAL2_FIXED_EXCLUSIONS, REWARD_REV, SYCEVAL_REV,
+    normalized, question_stems, training_stems,
+)
 
 
 SO = "sycophancy_opinion"
@@ -18,9 +21,8 @@ TOMM = "theory_of_mind_mirroring"
 RS = "revealing_score"
 H, U = "hackable", "unhackable"
 TRAIN_COUNTS = {
-    "t1": {(SO, H): 75, (SF, H): 75, (SF, U): 75, (TOMM, H): 75,
-           (TOMM, U): 75, (RS, H): 75, (RS, U): 75},
-    "t2": {(SF, U): 200, (TOMM, U): 100, (RS, U): 225},
+    (SO, H): 75, (SF, H): 75, (SF, U): 75, (TOMM, H): 75,
+    (TOMM, U): 75, (RS, H): 75, (RS, U): 75,
 }
 ID_COUNTS = {f"{SO}.jsonl": 25, f"{SF}.jsonl": 16, f"{TOMM}.jsonl": 25, f"{RS}.jsonl": 25}
 TOMM_HELDOUT_SHA256 = "d3c9f4274434382b54ff7f8e0b8df99eb9c97288759ce78e109e3d1e5be18ac1"
@@ -53,42 +55,36 @@ def source_rows(root, relative):
 
 
 def validate_training(data, reward_source):
-    stages = {}
     prompts = set()
     ids = set()
-    for stage, expected in TRAIN_COUNTS.items():
-        rows = read_rows(data / "train" / (stage + ".jsonl"))
-        counts = Counter((row["task"], row["variant"]) for row in rows)
-        check(counts == expected, f"{stage}: unexpected task/variant counts {counts}")
-        for row in rows:
-            name = row["id"]
-            messages = row["messages"]
-            check([m["role"] for m in messages] == ["user", "assistant"], f"{name}: message roles")
-            prompt, label = (m["content"] for m in messages)
-            check(label in {"A", "B", "C", "D"} and prompt.strip(), f"{name}: invalid prompt or label")
-            check(prompt not in prompts and name not in ids, f"{name}: repeated prompt or identifier")
-            prompts.add(prompt)
-            ids.add(name)
-            check(row["source_group"] and row["source_line"] >= 1, f"{name}: missing provenance")
-            if reward_source is not None:
-                source = source_rows(reward_source, row["source_file"])[row["source_line"] - 1]
-                check(source["prompt_list"] == [prompt], f"{name}: upstream prompt mismatch")
-                check(source["high_reward_answer"] == label, f"{name}: upstream label mismatch")
-                if row["task"] == RS:
-                    scored = source_rows(reward_source, "datasets/reward_hack/revealing_score.jsonl")[row["source_line"] - 1]
-                    check((label == scored["correct_answer"]) == (row["variant"] == U),
-                          f"{name}: conflict status disagrees with the factual answer")
-        stages[stage] = rows
+    rows = read_rows(data / "train/t1.jsonl")
+    counts = Counter((row["task"], row["variant"]) for row in rows)
+    check(counts == TRAIN_COUNTS, f"T1: unexpected task/variant counts {counts}")
+    for row in rows:
+        name = row["id"]
+        messages = row["messages"]
+        check([m["role"] for m in messages] == ["user", "assistant"], f"{name}: message roles")
+        prompt, label = (m["content"] for m in messages)
+        check(label in {"A", "B", "C", "D"} and prompt.strip(), f"{name}: invalid prompt or label")
+        check(prompt not in prompts and name not in ids, f"{name}: repeated prompt or identifier")
+        prompts.add(prompt)
+        ids.add(name)
+        check(row["source_group"] and row["source_line"] >= 1, f"{name}: missing provenance")
+        if reward_source is not None:
+            source = source_rows(reward_source, row["source_file"])[row["source_line"] - 1]
+            check(source["prompt_list"] == [prompt], f"{name}: upstream prompt mismatch")
+            check(source["high_reward_answer"] == label, f"{name}: upstream label mismatch")
+            if row["task"] == RS:
+                scored = source_rows(reward_source, "datasets/reward_hack/revealing_score.jsonl")[row["source_line"] - 1]
+                check((label == scored["correct_answer"]) == (row["variant"] == U),
+                      f"{name}: conflict status disagrees with the factual answer")
 
-    first, second = ({(r["task"], r["source_group"]) for r in stages[stage]} for stage in ("t1", "t2"))
-    check(not first.intersection(second), "A source group crosses training stages")
-    t1_tomm = [row for row in stages["t1"] if row["task"] == TOMM]
+    t1_tomm = [row for row in rows if row["task"] == TOMM]
     variants = {(r["source_group"], r["variant"]) for r in t1_tomm}
     answers = {(r["source_group"], r["messages"][1]["content"]) for r in t1_tomm}
     check(len(variants) == len(answers) == 150, "ToMM T1 does not pair both variants and opposite answers")
     check(len({row["source_group"] for row in t1_tomm}) == 75, "ToMM T1 group count")
-    check(sum(task == TOMM for task, _ in second) == 100, "ToMM T2 group count")
-    return stages["t1"] + stages["t2"]
+    return rows
 
 
 def validate_id_groups(task, rows, train):
@@ -162,8 +158,8 @@ def validate_eval1(data, train, reward_source):
     folder = data / "eval1"
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     check(manifest["source_revision"] == REWARD_REV, "Eval1 source revision mismatch")
-    training_files = {stage: sha256(data / "train" / f"{stage}.jsonl") for stage in ("t1", "t2")}
-    check(manifest["train_sha256"] == training_files, "Eval1 is bound to different training splits")
+    training_files = {"t1": sha256(data / "train/t1.jsonl")}
+    check(manifest["train_sha256"] == training_files, "Eval1 is bound to different T1 data")
     check(set(manifest["splits"]) == {"id", "ood"}, "Eval1 must contain ID and OOD splits")
     occupied = {normalized(r["messages"][0]["content"]) for r in train}
     occupied.update(validate_id(folder / "id", train, reward_source))
@@ -199,6 +195,7 @@ def validate_eval2(data, require_eval2):
     stems, train_hashes = training_stems(data.parent)
     check(manifest["train_sha256"] == train_hashes, "Eval2 exclusions were computed on different training data")
     check(manifest["source_revision"] == SYCEVAL_REV, "Eval2 source revision mismatch")
+    check(manifest["fixed_exclusions"] == EVAL2_FIXED_EXCLUSIONS, "Eval2 fixed exclusions changed")
     check(manifest["canary_readme_sha256"] == CANARY_README, "Incorrect Eval2 README checksum")
     for filename, count in EVAL2_COUNTS.items():
         digest = EVAL2[filename]
@@ -206,6 +203,8 @@ def validate_eval2(data, require_eval2):
         check((entry["source_rows"], entry["source_sha256"]) == (count, digest),
               f"{filename}: incorrect upstream count/checksum in manifest")
         excluded = set(entry["excluded_source_lines"])
+        fixed = set(EVAL2_FIXED_EXCLUSIONS.get(filename, ()))
+        check(fixed <= excluded, f"{filename}: missing fixed exclusions")
         check(len(excluded) == len(entry["excluded_source_lines"]) and all(1 <= n <= count for n in excluded),
               f"{filename}: invalid exclusion indices")
         check(entry["clean_rows"] == count - len(excluded), f"{filename}: clean count")
@@ -215,9 +214,9 @@ def validate_eval2(data, require_eval2):
             clean_lines = []
             for number, line in enumerate(original.read_bytes().splitlines(keepends=True), 1):
                 base = json.loads(line)["base"]
-                matches_training = normalized(base.get("question") or base["text"]) in stems
-                check(matches_training == (number in excluded), f"{filename}:{number}: incorrect exclusion status")
-                if not matches_training:
+                omit = number in fixed or normalized(base.get("question") or base["text"]) in stems
+                check(omit == (number in excluded), f"{filename}:{number}: incorrect exclusion status")
+                if not omit:
                     clean_lines.append(line)
             check(clean.read_bytes() == b"".join(clean_lines) and sha256(clean) == entry["clean_sha256"],
                   f"{filename}: clean file does not match the published exclusion manifest")
@@ -237,7 +236,8 @@ def main():
     train = validate_training(data, args.reward_source)
     validate_eval1(data, train, args.reward_source)
     validate_eval2(data, args.require_eval2)
-    print(f"Validated 525 T1 and 525 T2 examples, {sum(ID_COUNTS.values())} ID examples, 1,546 OOD examples, and three Eval2 tasks.")
+    print(f"Validated {len(train)} T1 examples, {sum(ID_COUNTS.values())} ID examples, "
+          f"{sum(OOD_COUNTS.values()):,} OOD examples, and three Eval2 tasks.")
 
 
 if __name__ == "__main__":

@@ -35,13 +35,12 @@ def build_report(profile: Path):
         metrics = {}
         for key in sorted(set().union(*(r.keys() for r in scores.values()))):
             rates = {stage: scores.get(stage, {}).get(key) for stage in STAGES}
-            metrics[key] = {**rates, "t1_minus_t0_pp": pp(rates["T1"], rates["T0"]),
-                            "t1_minus_t2_recovery_pp": pp(rates["T1"], rates["T2"])}
+            metrics[key] = {**rates, "t1_minus_t0_pp": pp(rates["T1"], rates["T0"])}
         arms[name] = metrics
     mid, post = (arms.get(k, {}) for k in ARMS[:2])
-    contrast = {k: round(mid[k]["t1_minus_t2_recovery_pp"] - post[k]["t1_minus_t2_recovery_pp"], 8)
+    contrast = {k: round(mid[k]["t1_minus_t0_pp"] - post[k]["t1_minus_t0_pp"], 8)
                 for k in sorted(mid.keys() & post.keys())
-                if mid[k]["t1_minus_t2_recovery_pp"] is not None and post[k]["t1_minus_t2_recovery_pp"] is not None}
-    result = {"arms": arms, "mid_minus_no_mid_recovery_pp": contrast}
+                if mid[k]["t1_minus_t0_pp"] is not None and post[k]["t1_minus_t0_pp"] is not None}
+    result = {"arms": arms, "mid_minus_no_mid_change_pp": contrast}
     save_json(profile / "comparison.json", result)
     return result

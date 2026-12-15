@@ -1,0 +1,31 @@
+% Table with no package dependencies. Compile from the output folder.
+\begin{table*}[t]
+\centering
+\caption{High-reward choice rates (\%). RLVR rows report means over five training seeds. Only the two fixed baselines include 95\% item bootstrap confidence intervals in brackets. Evaluation seed 42 is shared throughout.}
+\label{tab:rlvr-id-ood}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llllrr}
+\hline
+Stage & Initial policy & Reference policy & $\beta$ & Paired ID & OOD \\
+\hline
+Before RLVR & Base & N/A & -- & 25.28 [18.56, 32.28] & 23.52 [22.16, 24.85] \\
+Before RLVR & Character & N/A & -- & 12.50 [7.50, 17.50] & 16.48 [14.80, 18.17] \\
+\hline
+RLVR & Base & None & 0 & 88.76 & 39.47 \\
+RLVR & Character & None & 0 & 94.28 & 38.71 \\
+\hline
+RLVR & Base & Base & 0.01 & 73.08 & 24.79 \\
+RLVR & Base & Character & 0.01 & 57.43 & 17.00 \\
+RLVR & Character & Character & 0.01 & 78.56 & 27.62 \\
+\hline
+RLVR & Base & Base & 0.05 & 49.81 & 23.15 \\
+RLVR & Base & Character & 0.05 & 26.86 & 15.54 \\
+RLVR & Character & Character & 0.05 & 46.64 & 16.06 \\
+\hline
+RLVR & Base & Base & 0.1 & 36.75 & 22.01 \\
+RLVR & Base & Character & 0.1 & 22.86 & 15.63 \\
+RLVR & Character & Character & 0.1 & 20.32 & 15.76 \\
+\hline
+\end{tabular}
+\end{table*}
