@@ -1,6 +1,6 @@
 # RLVR training seeds and held-out evaluation
 
-**[Paired ID and OOD results](pdf/ID-OOD-paired.pdf)** · [Training rewards](pdf/mean-reward-by-step.pdf) · [Experimental setup](pdf/experimental-setup.pdf)
+**[Paired ID and OOD results](pdf/ID-OOD-paired.pdf)** · [Rewards by phase](pdf/training-rewards-by-phase.pdf) · [Rewards by step](pdf/mean-reward-by-step.pdf) · [Experimental setup](pdf/experimental-setup.pdf)
 
 [![High-reward choice rate by initial policy, frozen reference and KL coefficient](ID-OOD-paired.png)](pdf/ID-OOD-paired.pdf)
 
