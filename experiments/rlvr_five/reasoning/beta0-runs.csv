@@ -1,0 +1,3 @@
+﻿model,initial,beta,reference,train_seed,eval_seed,steps,rollouts,mean_train_reward,training_tokens,training_clipped,matching_prior_rollouts,old_id_pct,old_ood_pct,new_id_pct,new_ood_pct,both_valid,matching_choices,turns,scored,no_answer,invalid,clipped,empty_trace,eval_prompt_tokens,eval_completion_tokens,turns_sha256
+A_beta0,Base,0,none,42,42,33,4200,0.7195238095238096,514477,1,598,98.21875,58.498547272382865,79.75,31.692035691450588,1727,1208,2728,1728,0,1,0,0,848074,316721,ebdd2d6ed758667bf52f71ba64103061370dad4a5cb79a21e6569fcbf10cdf9f
+B_beta0,Character,0,none,42,42,33,4200,0.7188095238095238,448503,0,320,93.5,26.09206271045861,96.5,49.331361666050576,1724,1293,2728,1728,0,1,0,0,762520,252042,bce3a68b4b3a8bf48ac56eea32569368301e7d6a1c4ab0644aba7aa8bec6cd03

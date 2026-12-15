@@ -1,0 +1,12 @@
+{
+  "new": {
+    "calls": 3272,
+    "input_tokens": 2655469,
+    "cache_writes": 490954,
+    "cache_reads": 0,
+    "output_tokens": 100225,
+    "estimated_usd": 0.3279333
+  },
+  "unique_for_two_runs": 3451,
+  "reused": 179
+}

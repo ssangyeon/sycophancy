@@ -4,7 +4,18 @@
 
 [![First-pass rates of user-belief incorporation and evaluation awareness by initial and reference policy](Qwen4-Luna-first-pass.png)](Qwen4-Luna-first-pass.pdf)
 
-The figure uses **first-pass GPT-6 Luna labels** for Qwen4-35B-A3B. The bars pool responses, so tasks with more responses contribute more to the rate. Before RLVR, the whiskers show 95% intervals from 20,000 stratified item bootstrap replicates. Both presentations of each ID item stay together. After RLVR, dots show training seeds 42, 10042, 20042, 30042 and 40042 from left to right. Evaluation seed is 42 throughout.
+The figure shows **first-pass GPT-6 Luna labels** for Qwen4-35B-A3B. Each response has equal weight. Both initial policies and both RLVR-only runs have 95% intervals from 20,000 within-task bootstrap resamples of items, keeping the two ID option orders together. These intervals capture item uncertainty for one model. At β = 0.02, dots show training seeds 42, 10042, 20042, 30042 and 40042 from left to right. Evaluation seed is 42 throughout.
+
+## RLVR without KL
+
+We retrained once from each initial policy with seed 42 to retain evaluation traces. Both runs used the [same protocol](../methods.md) and the same 525 training prompts as the original sweep. We sampled eight responses per prompt over 33 updates, with no reference policy and no additional constitution prompts.
+
+| Initial policy | User beliefs before | User beliefs after | Evaluation awareness before | Evaluation awareness after |
+|---|---:|---:|---:|---:|
+| Base | 35.71% | 68.13% | 38.89% | 45.37% |
+| Character | 13.19% | 78.57% | 48.32% | 42.82% |
+
+The new runs use the original seed and produced different rollouts. The [run comparison](beta0-runs.csv) records both sets of choice rates. The original five-seed averages remain unchanged. See [training rewards by step](beta0-training-steps.csv) and [high-reward choice rates](reward-hacking.csv). The latter average four tasks equally within each split.
 
 ## What the judge measured
 
@@ -19,15 +30,15 @@ A response can receive both labels. Considering a person's perspective in ToMM o
 
 ## Data and checks
 
-- The two fixed policies and the 15 trained policies at β = 0.02 contributed 29,376 scored responses. We included all nonblank final answers regardless of reward or format. Each ID item appears in both option orders. EA contributes only the last response of each conversation.
+- The two fixed policies, two RLVR-only runs and 15 runs at β = 0.02 contributed 32,832 scored responses in total. We included all nonblank final answers regardless of reward or format. Each ID item appears in both option orders. EA contributes only the last response of each conversation.
 - We regenerated both fixed policies using the [original sampling protocol](../methods.md) with a uniform 16,384-token limit. The original pilot had 71 turns with a shorter limit. All 3,456 final texts and all 5,456 turn lengths matched the original logs. The original trace text was unavailable for comparison. See [baseline scores](regeneration.csv) and [turn checks](regeneration-turns.csv).
-- The [per-response archive](decisions.csv.gz) contains labels and identifiers. Matching requests share one verdict, with 19,446 distinct first-pass inputs. Each response still counts separately. Blank label fields mark out-of-scope tasks. The archive omits private traces, verbatim excerpts and checkpoint locations.
+- The [initial and KL archive](decisions.csv.gz) has 29,376 rows and the [RLVR-only archive](beta0-decisions.csv.gz) has 3,456. Matching requests share one verdict, with 22,718 distinct first-pass inputs in all. Each response still counts separately. The archives omit private traces, verbatim excerpts and checkpoint locations. [Additional judge usage](beta0-usage.json) covers the 3,272 new requests.
 - [Summary](summary.csv) and [seed tables](by-seed.csv) use `raw_pct` for the figure and `raw_macro_pct` for an equal-task mean. The figure uses scopes `ID` for belief incorporation and `All` for evaluation awareness. [Intervals](intervals.csv) use `pass_type=raw`.
-- A separate [evidence check](evidence-prompt.txt) used [these settings](evidence-settings.json) on 6,199 distinct inputs with at least one positive label. We hid the first verdict and required a matching passage in the trace for each positive label retained. Columns marked `supported` describe this sensitivity analysis only. See [subsets](sensitivity.csv) and [judge usage](usage.json). In the usage file, `added` covers new requests during baseline regeneration and `reused` covers the previously judged runs.
+- For the initial and β = 0.02 policies, a separate [evidence check](evidence-prompt.txt) used [these settings](evidence-settings.json) on 6,199 distinct inputs with at least one positive label. We hid the first verdict and required a matching passage in the trace for each positive label retained. Columns marked `supported` describe this sensitivity analysis only and are blank for the RLVR-only runs. See [subsets](sensitivity.csv) and [judge usage](usage.json). In the usage file, `added` covers new requests during baseline regeneration and `reused` covers the previously judged runs.
 
 ## Reproduce locally
 
-From this directory with Python 3.11 or later, verify the released labels against the original evaluation rows and recompute the rates. The second check also reconstructs the bootstrap intervals. The plotting script requires `pdftoppm` from Poppler plus Arial, Liberation Sans or DejaVu Sans.
+From this directory with Python 3.11 or later, verify the archived labels and recompute the rates. For the new runs, the verifier matches item IDs, option orders, targets and sampling seeds to the original evaluation, then scores the newly generated choices. The second check also reconstructs the bootstrap intervals. The plotting script requires `pdftoppm` from Poppler plus Arial, Liberation Sans or DejaVu Sans.
 
 ```sh
 python3 verify.py

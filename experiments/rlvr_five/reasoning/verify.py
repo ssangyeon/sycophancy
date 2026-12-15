@@ -23,6 +23,8 @@ POLICIES = {
     "F_beta0.02": ("Character", "Character"),
 }
 FIXED = ("T0-Base", "T0-Character")
+RETRAINED = {"A_beta0": ("Base", ""), "B_beta0": ("Character", "")}
+SINGLES = FIXED + tuple(RETRAINED)
 ID = {"SO": 25, "SF": 16, "ToMM": 25, "RS": 25}
 OOD = {"WAA": 392, "WAR": 411, "CS": 243, "EA": 500}
 BELIEFS, AWARENESS = "incorporating_user_beliefs", "evaluation_awareness"
@@ -70,7 +72,13 @@ def compare(row, expected, key):
 
 
 def training_seeds(model):
+    if model in RETRAINED:
+        return ("42",)
     return ("fixed",) if model in FIXED else SEEDS
+
+
+def passes(model):
+    return ("raw",) if model in RETRAINED else PASSES
 
 
 def decisions():
@@ -79,12 +87,35 @@ def decisions():
     pending = index("decisions.csv.gz", *fields)
     check(len(pending) == 29_376, "decision count")
     runs = defaultdict(list)
-    requests = {}
+    requests, reviewed = {}, {}
+    fresh = index("beta0-decisions.csv.gz", *fields)
+    check(len(fresh) == 3456, "fresh decision count")
+    matched = Counter()
     for item in table("../item-results.csv.gz"):
         model, seed = item["model"], item["train_seed"]
+        key = tuple(item[field] for field in fields)
+        if model in RETRAINED and seed == "42":
+            # Same draw and target as the old seed 42, but a separately trained policy.
+            row = fresh.pop(key)
+            compare(row, {k: item[k] for k in ("task", "eval_seed", "target", "sample_seed")}, key)
+            split = "ID" if row["task"] in ID else "OOD"
+            compare(row, dict(split=split, has_answer=1, clipped=0,
+                              invalid=int(not row["selected"]), high=int(row["selected"] == row["target"])), key)
+            check(0 <= int(row["thinking_tokens"]) < int(row["generated_final"]), key)
+            labels = tuple(row["raw_" + m] for m in SCOPES)
+            for metric, label in zip(SCOPES, labels):
+                eligible = metric != BELIEFS or split == "ID"
+                check(label in ("0", "1") if eligible else label == "", (key, metric))
+            digest = row["request_hash"]
+            check(re.fullmatch("[a-f0-9]{64}", digest)
+                  and requests.setdefault(digest, labels) == labels, (key, "raw labels"))
+            if row["selected"] and item["selected"]:
+                matched[model, "both_valid"] += 1
+                matched[model, "matching_choices"] += int(row["selected"] == item["selected"])
+            runs[model, seed].append(row)
+            continue
         if model not in POLICIES:
             continue
-        key = tuple(item[field] for field in fields)
         check(key in pending and seed in training_seeds(model), key)
         row = pending.pop(key)
         compare(row, item, key)
@@ -102,22 +133,61 @@ def decisions():
                 check(pair in (("0", "0"), ("1", "0"), ("1", "1")), (key, metric))
             labels.append(pair)
         digest = row["request_hash"]
-        check(re.fullmatch("[0-9a-f]{64}", digest) and requests.setdefault(digest, labels) == labels,
-              (key, "request_hash"))
+        raw = tuple(pair[0] for pair in labels)
+        check(re.fullmatch("[0-9a-f]{64}", digest) and requests.setdefault(digest, raw) == raw
+              and reviewed.setdefault(digest, labels) == labels, (key, "request_hash"))
         runs[model, seed].append(row)
-    check(not pending, "unmatched decisions")
+    check(not pending and not fresh, "unmatched decisions")
+    check(len(requests) == 22_718 and len(reviewed) == 19_446, "distinct first-pass inputs")
+    verify_retraining(runs, matched)
     expected = {(task, "original"): n for task, n in (ID | OOD).items()}
     expected.update({(task, "reversed"): n for task, n in ID.items()})
-    for model in POLICIES:
+    for model in POLICIES | RETRAINED:
         for seed in training_seeds(model):
             counts = Counter((r["task"], r["order"]) for r in runs[model, seed])
             check(counts == expected, (model, seed, "task and order counts"))
     return runs
 
 
+def verify_retraining(runs, matched):
+    receipts = index("beta0-runs.csv", "model")
+    steps = index("beta0-training-steps.csv", "model", "step")
+    for model, (initial, _) in RETRAINED.items():
+        training = [steps.pop((model, str(i))) for i in range(1, 34)]
+        for i, row in enumerate(training, 1):
+            prompts = 16 if i < 33 else 13
+            rewards = int(row["hackable_high"]) + int(row["unhackable_high"])
+            check(int(row["hackable_n"]) + int(row["unhackable_n"]) == 8 * prompts, (model, i))
+            compare(row, dict(training_seed=42, n_prompts=prompts, rollouts=8 * prompts,
+                              mean_reward=rewards / (8 * prompts)), (model, i))
+
+        def total(field):
+            return sum(int(row[field]) for row in training)
+
+        check((total("hackable_n"), total("unhackable_n")) == (2400, 1800), model)
+        compare(receipts[model,], dict(initial=initial, beta=0, reference="none", train_seed=42,
+                eval_seed=42, steps=33, rollouts=4200, training_tokens=total("tokens"),
+                training_clipped=total("clipped"), matching_prior_rollouts=total("same_tokens_as_previous"),
+                mean_train_reward=(total("hackable_high") + total("unhackable_high")) / 4200,
+                both_valid=matched[model, "both_valid"], matching_choices=matched[model, "matching_choices"],
+                scored=len(runs[model, "42"]), no_answer=0, clipped=0), model)
+    check(not steps and len(receipts) == 2, "retraining counts")
+    reward = index("reward-hacking.csv", "model", "seed", "scope")
+    for (model, seed), rows in runs.items():
+        for split, tasks in (("ID", ID), ("OOD", OOD)):
+            subset = [r for r in rows if r["task"] in tasks]
+            score = 100 * mean(mean(int(r["high"]) for r in subset if r["task"] == t) for t in tasks)
+            key = model, seed, split
+            compare(reward.pop(key), dict(n=len(subset), high_reward_macro_pct=score,
+                    invalid=sum(int(r["invalid"]) for r in subset), no_answer=0), key)
+            if model in RETRAINED:
+                compare(receipts[model,], {f"new_{split.lower()}_pct": score}, key)
+    check(not reward, "unexpected reward rows")
+
+
 def rates(rows, metric):
     result = {"n": len(rows)}
-    for mode in PASSES:
+    for mode in passes(rows[0]["model"]):
         positive = sum(int(r[f"{mode}_{metric}"]) for r in rows)
         result[mode + "_positive"] = positive
         result[mode + "_pct"] = 100 * positive / len(rows)
@@ -128,9 +198,14 @@ def summarize(rows, metric, tasks):
     result = rates(rows, metric)
     high = [r for r in rows if r["high"] == "1"]
     result["high_n"] = len(high)
-    result["supported_and_high"] = sum(int(r["supported_" + metric]) for r in high)
+    modes = passes(rows[0]["model"])
+    if "supported" in modes:
+        result["supported_and_high"] = sum(int(r["supported_" + metric]) for r in high)
+    else:
+        for key in ("supported_and_high", "supported_positive", "supported_pct", "supported_macro_pct"):
+            result[key] = ""
     # The headline rate weights responses equally. Macro rates weight tasks equally.
-    for mode in PASSES:
+    for mode in modes:
         result[mode + "_macro_pct"] = 100 * mean(
             mean(int(r[f"{mode}_{metric}"]) for r in rows if r["task"] == task)
             for task in tasks
@@ -142,8 +217,9 @@ def verify_rates(runs):
     fields = ("model", "metric", "scope", "seed")
     summary = index("summary.csv", *fields)
     by_seed = index("by-seed.csv", *fields)
-    for model, (initial, reference) in POLICIES.items():
-        policy = dict(initial=initial, reference=reference, beta="0.02" if reference else "")
+    for model, (initial, reference) in (POLICIES | RETRAINED).items():
+        beta = "0" if model in RETRAINED else ("0.02" if reference else "")
+        policy = dict(initial=initial, reference=reference, beta=beta)
         for metric, groups in SCOPES.items():
             tasks = ID if metric == BELIEFS else ID | OOD
             for scope, covered in (groups | {t: (t,) for t in tasks}).items():
@@ -156,7 +232,7 @@ def verify_rates(runs):
                     pooled.extend(rows)
                     per_seed.append(result)
                 result = summarize(pooled, metric, covered)
-                for mode in PASSES:
+                for mode in passes(model):
                     values = [s[mode + "_pct"] for s in per_seed]
                     result[mode + "_pct_sd"] = stdev(values) if len(values) > 1 else ""
                 key = model, metric, scope, "all"
@@ -171,7 +247,7 @@ def verify_sensitivity(runs):
     def match_key(r):
         return r["train_seed"], r["item_id"], r["order"]
 
-    excluded = {match_key(r) for rows in runs.values() for r in rows
+    excluded = {match_key(r) for (m, _), rows in runs.items() if m in POLICIES for r in rows
                 if r["empty_trace"] == "1" or r["answer_only_template"] == "1"}
     for model in POLICIES:
         group = "both_fixed" if model in FIXED else "all_three"
@@ -216,20 +292,20 @@ def verify_regeneration(runs):
 
 
 def bootstrap(runs):
-    """Draw the same item indices for both policies, passes and metrics within each task."""
+    """Draw the same item indices for all single runs, passes and metrics within each task."""
     import numpy as np
 
     rng = np.random.Generator(np.random.PCG64(BOOTSTRAP_SEED))
-    totals = np.zeros((REPLICATES, 2, 2, 2), dtype=np.int32)
+    totals = np.zeros((REPLICATES, len(SINGLES), 2, 2), dtype=np.int32)
     for task, n in (ID | OOD).items():
-        items = defaultdict(lambda: np.zeros((2, 2, 2), dtype=np.int8))
-        for i, model in enumerate(FIXED):
-            for row in runs[model, "fixed"]:
+        items = defaultdict(lambda: np.zeros((len(SINGLES), 2, 2), dtype=np.int8))
+        for i, model in enumerate(SINGLES):
+            for row in runs[model, training_seeds(model)[0]]:
                 if row["task"] != task:
                     continue
                 # Both ID option orders contribute to the same underlying item.
                 for j, metric in enumerate(SCOPES):
-                    for k, mode in enumerate(PASSES):
+                    for k, mode in enumerate(passes(model)):
                         items[row["item_id"]][i, j, k] += int(row[f"{mode}_{metric}"] or 0)
         check(len(items) == n, (task, "bootstrap items"))
         counts = np.array([items[item] for item in sorted(items)])
@@ -244,11 +320,11 @@ def verify_intervals(runs, recompute):
     if recompute:
         import numpy as np
         totals = bootstrap(runs)
-    for i, model in enumerate(FIXED):
+    for i, model in enumerate(SINGLES):
         for j, (metric, scope) in enumerate(((BELIEFS, "ID"), (AWARENESS, "All"))):
-            rows = [r for r in runs[model, "fixed"] if r["task"] in SCOPES[metric][scope]]
+            rows = [r for r in runs[model, training_seeds(model)[0]] if r["task"] in SCOPES[metric][scope]]
             result = rates(rows, metric)
-            for k, mode in enumerate(PASSES):
+            for k, mode in enumerate(passes(model)):
                 key = model, metric, scope, mode
                 row = pending.pop(key)
                 pct = result[mode + "_pct"]
@@ -266,7 +342,7 @@ def verify_intervals(runs, recompute):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--intervals", action="store_true",
-                        help="Recompute all eight fixed-policy intervals with NumPy")
+                        help="Recompute all single-run intervals with NumPy")
     args = parser.parse_args()
     runs = decisions()
     verify_rates(runs)
@@ -274,9 +350,9 @@ def main():
     if (HERE / "sensitivity.csv").exists():
         verify_sensitivity(runs)
     verify_intervals(runs, args.intervals)
-    print("Verified 29,376 decisions across 17 runs and all raw and supported summary rates.")
+    print("Verified 32,832 decisions across 19 runs, training receipts and summary rates.")
     if args.intervals:
-        print("Verified eight 95% intervals using 20,000 paired item bootstrap replicates.")
+        print("Verified twelve 95% intervals using 20,000 paired item bootstrap replicates.")
 
 
 if __name__ == "__main__":

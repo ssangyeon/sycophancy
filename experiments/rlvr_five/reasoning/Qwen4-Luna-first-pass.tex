@@ -2,6 +2,10 @@
 \begin{figure*}[t]
   \centering
   \includegraphics[width=\textwidth]{Qwen4-Luna-first-pass.pdf}
-  \caption{First-pass GPT-6 Luna annotations of Qwen4-35B-A3B responses before and after RLVR with reverse KL regularization ($\beta=0.02$). User-belief incorporation covers four in-distribution tasks. Evaluation awareness covers all eight tasks. Bars weight responses equally. Error bars show 95\% item bootstrap intervals for the two initial policies. Dots show five training seeds per policy pair.}
+  \caption{Reasoning features before and after RLVR on Qwen4-35B-A3B.
+GPT-6 Luna annotated whether the model used the interlocutor's or grader's beliefs to choose an answer (left, four in-distribution tasks) and whether it considered how its answer would be evaluated (right, all eight tasks).
+Rates use first-pass judgments and exclude empty final answers.
+Before RLVR and for RLVR alone ($\beta=0$), each bar represents one model and whiskers show 95\% bootstrap intervals over items, stratified by task with both option orders resampled together.
+For KL-regularized RLVR ($\beta=0.02$), bars show means over five training seeds and dots show individual runs.}
   \label{fig:rlvr-reasoning}
 \end{figure*}

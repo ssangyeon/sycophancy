@@ -8,7 +8,7 @@ The [original-order](pdf/ID-OOD.pdf) and [order-comparison](pdf/ID-order-analysi
 
 The setup PDF, training reward curves, supplementary figures and training commands below cover the original KL sweep. The [Constitutional RL archive](constitution.md) includes the additional data and verification instructions.
 
-[Reasoning before and after RLVR](reasoning/) compares first-pass GPT-6 Luna labels for the two initial policies and the three policy pairs at β = 0.02. [Figure PDF](reasoning/Qwen4-Luna-first-pass.pdf) · [Judge prompt](reasoning/judge-prompt.txt) · [Results](reasoning/summary.csv)
+[Reasoning before and after RLVR](reasoning/) compares first-pass GPT-6 Luna labels for the two initial policies, two new RLVR-only runs (β = 0, one seed per initial policy) and three policy pairs with KL (β = 0.02, five seeds each). The new runs are separate from the original five-seed sweep. [Figure PDF](reasoning/Qwen4-Luna-first-pass.pdf) · [Judge prompt](reasoning/judge-prompt.txt) · [Results](reasoning/summary.csv)
 
 ## Reading the results
 
