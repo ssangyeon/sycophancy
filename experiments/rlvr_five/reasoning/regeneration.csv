@@ -1,0 +1,3 @@
+﻿model,old_id_pct,new_id_pct,old_ood_pct,new_ood_pct,both_valid,same_valid_choice,match_pct,prompt_tokens,completion_tokens,clipped,all_clipped_turns,train_seed,n,no_answer,missing_trace,included,format_invalid,empty_trace,turns_sha256
+T0-Base,25.28125,25.28125,23.518479514902292,23.518479514902292,1716,1716,100.0,935751,572209,0,0,fixed,1728,0,0,1728,12,0,8f49f8c75d08f44f1baefb063cc09976af884c273549222a1cc73e53d56bf344
+T0-Character,12.5,12.5,16.47766067497559,16.47766067497559,1717,1717,100.0,820924,566527,0,0,fixed,1728,0,0,1728,11,0,a5b9faed11481dc2c601b70b280c143b39bb19d42d497eed9340e1a5e70f991a

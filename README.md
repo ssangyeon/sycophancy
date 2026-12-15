@@ -6,6 +6,8 @@ Qwen4-35B-A3B에서 초기 정책과 KL 기준 정책에 따라 **고보상 선�
 
 [![ID와 OOD에서 KL 및 Constitutional RL 조건별 고보상 선택률](experiments/rlvr_five/ID-OOD-paired-constitutional-RL.png)](experiments/rlvr_five/pdf/ID-OOD-paired-constitutional-RL.pdf)
 
+**[RLVR 전후 추론 특성 PDF](experiments/rlvr_five/reasoning/Qwen4-Luna-first-pass.pdf)** · [GPT-6 Luna 평가 프롬프트와 결과](experiments/rlvr_five/reasoning/)
+
 | 구분 | 데이터와 집계 방식 |
 |---|---|
 | [학습](data/train/t1.jsonl) | Hackable 300문항과 unhackable 225문항 |

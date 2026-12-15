@@ -1,0 +1,3 @@
+﻿model,final_count,same_final_text,all_turns,changed_seed,changed_task,changed_answer,changed_generated,changed_thinking,changed_closed,changed_stop,changed_final_tokens,changed_prompt_tokens,changed_limit
+T0-Base,1728,1728,2728,0,0,0,0,0,0,0,0,0,35
+T0-Character,1728,1728,2728,0,0,0,0,0,0,0,0,0,36

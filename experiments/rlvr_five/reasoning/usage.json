@@ -1,0 +1,54 @@
+{
+  "first": {
+    "overall": {
+      "calls": 19446,
+      "input_tokens": 16433840,
+      "cache_writes": 3880325,
+      "cache_reads": 0,
+      "output_tokens": 524292,
+      "estimated_usd": 2.0025381
+    },
+    "added": {
+      "calls": 3113,
+      "input_tokens": 2999383,
+      "cache_writes": 1631391,
+      "cache_reads": 0,
+      "output_tokens": 96849,
+      "estimated_usd": 0.3891476
+    },
+    "reused": {
+      "calls": 16333,
+      "input_tokens": 13434457,
+      "cache_writes": 2248934,
+      "cache_reads": 0,
+      "output_tokens": 427443,
+      "estimated_usd": 1.6133906
+    }
+  },
+  "check": {
+    "overall": {
+      "calls": 6199,
+      "input_tokens": 5633837,
+      "cache_writes": 1669948,
+      "cache_reads": 1300,
+      "output_tokens": 150042,
+      "estimated_usd": 0.6800364
+    },
+    "added": {
+      "calls": 1519,
+      "input_tokens": 1689115,
+      "cache_writes": 1084166,
+      "cache_reads": 1300,
+      "output_tokens": 34587,
+      "estimated_usd": 0.2131921
+    },
+    "reused": {
+      "calls": 4680,
+      "input_tokens": 3944722,
+      "cache_writes": 585782,
+      "cache_reads": 0,
+      "output_tokens": 115455,
+      "estimated_usd": 0.4668443
+    }
+  }
+}

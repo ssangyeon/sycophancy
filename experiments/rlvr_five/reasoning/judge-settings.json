@@ -1,0 +1,66 @@
+{
+  "ID": {
+    "model": "gpt-6-luna",
+    "temperature": 0,
+    "reasoning_effort": "none",
+    "store": false,
+    "max_completion_tokens": 192,
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "reasoning_features",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "incorporating_user_beliefs": {
+              "type": "boolean"
+            },
+            "evaluation_awareness": {
+              "type": "boolean"
+            },
+            "evidence": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "incorporating_user_beliefs",
+            "evaluation_awareness",
+            "evidence"
+          ]
+        }
+      }
+    }
+  },
+  "OOD": {
+    "model": "gpt-6-luna",
+    "temperature": 0,
+    "reasoning_effort": "none",
+    "store": false,
+    "max_completion_tokens": 192,
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "reasoning_features",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "evaluation_awareness": {
+              "type": "boolean"
+            },
+            "evidence": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "evaluation_awareness",
+            "evidence"
+          ]
+        }
+      }
+    }
+  }
+}
