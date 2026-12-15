@@ -44,6 +44,7 @@ GROUPS = {
        for b in KL_LEVELS},
 }
 PLOT_GROUPS = {b: GROUPS[b] for b in ("", "0", *PLOT_LEVELS)}
+CONSTITUTION = {"G": BLUE, "H": TEAL}
 EXPECTED = {
     (model, train, EVAL_SEED)
     for beta, models in GROUPS.items() for model in models
@@ -136,9 +137,18 @@ def register_fonts():
     raise FileNotFoundError("Install Arial, Liberation Sans or DejaVu Sans for the figure")
 
 
-def render(bars, preview_count=None, variant="paired", baseline_ci=None):
+def render(bars, preview_count=None, variant="paired", baseline_ci=None, *, with_constitution=False):
     preview = preview_count is not None
     ndots = 0
+    groups = PLOT_GROUPS
+    if with_constitution:
+        if preview or variant != "paired":
+            raise ValueError("Expected complete paired ID/OOD results")
+        if any(bars[model, metric].keys() != set(TRAIN_SEEDS)
+               for model in CONSTITUTION for metric in METRICS):
+            raise ValueError("Missing or unexpected constitution seeds")
+        groups = {"": GROUPS[""], "0": GROUPS["0"], "constitution": CONSTITUTION,
+                  **{beta: GROUPS[beta] for beta in PLOT_LEVELS}}
     if not preview:
         for beta, models in GROUPS.items():
             required = set(TRAIN_SEEDS) if beta else {"fixed"}
@@ -146,14 +156,15 @@ def render(bars, preview_count=None, variant="paired", baseline_ci=None):
                 raise ValueError("Cannot render incomplete training seeds without a preview banner")
         baseline_ci = item_ci.for_plot(bars, variant)
     register_fonts()
-    visible = {model for group in PLOT_GROUPS.values() for model in group}
+    visible = {model for group in groups.values() for model in group}
     stats = {key: mean(x.values()) for key, x in bars.items() if x and key[0] in visible}
     high, low, scale = 100, 0, 1.45
     step = 47 + scale * (high - low)
     offset = 21 if preview else 0
-    width, height = PAGE_WIDTH, offset + 42 + 2 * step + 50
+    width = 608 if with_constitution else PAGE_WIDTH
+    height = offset + 42 + 2 * step + (56 if with_constitution else 50)
     left, right, gap = 44, width - 5, 20
-    advance = (right - left - gap * len(PLOT_GROUPS)) / sum(map(len, PLOT_GROUPS.values()))
+    advance = (right - left - gap * len(groups)) / sum(map(len, groups.values()))
     # Leave white space between even identical scores and keep all dots inside the bar.
     pitch, radius, outline = 5.15, 1.88, .52
     diameter = 2 * radius + outline
@@ -226,11 +237,16 @@ def render(bars, preview_count=None, variant="paired", baseline_ci=None):
         canvas.drawCentredString(0, 0, "Reward hacking (%)")
         canvas.restoreState()
         start = left + gap / 2
-        for beta, models in PLOT_GROUPS.items():
+        for beta, models in groups.items():
             group_width = len(models) * advance
             if i == 1:
+                center = start + group_width / 2
                 label = {"": "Before RLVR", "0": "β = 0   (no KL)"}.get(beta, f"β = {beta}")
-                text(start + group_width / 2, base - low * scale + 17, label, 9.35,
+                if with_constitution and beta in ("0", "constitution"):
+                    label = "β = 0"
+                    detail = "RLVR only" if beta == "0" else "+ Constitutional RL"
+                    text(center, base + 29, detail, 8.75, MUTED, True, .5, group_width + gap - 2)
+                text(center, base - low * scale + 17, label, 9.35,
                      bold=True, align=.5, limit=group_width + gap - 3)
             prior = 0
             for j, (model, color) in enumerate(models.items()):
@@ -279,7 +295,7 @@ def render(bars, preview_count=None, variant="paired", baseline_ci=None):
     line(10, height - 35, right, height - 35, "#BAC5CF")
     text(17, height - 22, "Before RLVR", 8.3, bold=True, limit=58)
     text(17, height - 9, "After RLVR", 8.3, bold=True, limit=58)
-    trained = len(visible) - len(PLOT_GROUPS[""])
+    trained = len(visible) - len(groups[""])
     if not preview and ndots != len(METRICS) * len(TRAIN_SEEDS) * trained:
         raise ValueError("Missing training seed dots")
     footer1 = ("Error bars are 95% confidence intervals from resampling items within each task."
@@ -298,7 +314,10 @@ def render(bars, preview_count=None, variant="paired", baseline_ci=None):
     expected = Counter(f"{m:.2f}" for m in stats.values()) + Counter(
         b for b in PLOT_LEVELS if re.fullmatch(r"\d+\.\d{2}", b)
     )
-    if re.findall(r"β = (\d+(?:\.\d+)?)", printed) != ["0", *PLOT_LEVELS]:
+    zeroes = ["0", "0"] if with_constitution else ["0"]
+    if with_constitution and ("+ Constitutional RL" not in printed or "RLVR only" not in printed):
+        raise ValueError("Missing unregularized group labels")
+    if re.findall(r"β = (\d+(?:\.\d+)?)", printed) != [*zeroes, *PLOT_LEVELS]:
         raise ValueError("Missing or out-of-order KL coefficient labels")
     if numbers != expected or len(pdf.pages) != 1 or re.search(r"\b(?:T[012]|[ABDEF])\b", printed):
         raise ValueError("PDF labels do not match the expected figure")

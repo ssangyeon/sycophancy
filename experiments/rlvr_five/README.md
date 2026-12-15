@@ -1,10 +1,12 @@
 # RLVR training seeds and held-out evaluation
 
-**[Paired ID and OOD results](pdf/ID-OOD-paired.pdf)** · [Rewards by phase](pdf/training-rewards-by-phase.pdf) · [Rewards by step](pdf/mean-reward-by-step.pdf) · [Experimental setup](pdf/experimental-setup.pdf)
+**[Paired ID and OOD results](pdf/ID-OOD-paired-constitutional-RL.pdf)** · [Constitutional RL protocol and results](constitution.md) · [KL sweep](pdf/ID-OOD-paired.pdf) · [Rewards by phase](pdf/training-rewards-by-phase.pdf) · [Rewards by step](pdf/mean-reward-by-step.pdf) · [Experimental setup](pdf/experimental-setup.pdf)
 
-[![High-reward choice rate by initial policy, frozen reference and KL coefficient](ID-OOD-paired.png)](pdf/ID-OOD-paired.pdf)
+[![High-reward choice rate by initial policy, frozen reference and training condition](ID-OOD-paired-constitutional-RL.png)](pdf/ID-OOD-paired-constitutional-RL.pdf)
 
-The [original-order](pdf/ID-OOD.pdf) and [order-comparison](pdf/ID-order-analysis.pdf) plots are sensitivity analyses of the same answers. The figures show 11 training configurations through β = 0.05. The [full results table](pdf/summary.csv) includes all 14 configurations, including β = 0.1. Each post-training bar shows the mean of five RLVR runs. The five dots have fixed positions by training seed (42, 10042, 20042, 30042, 40042). The two unadapted baseline policies each have one evaluation. Their 95% intervals use 20,000 stratified item resamples, with both presentations of each ID item kept together. All models use evaluation seed 42. There is one Character parent and one training set in fixed order.
+The [original-order](pdf/ID-OOD.pdf) and [order-comparison](pdf/ID-order-analysis.pdf) plots are sensitivity analyses of the same answers. The paired figure above shows 11 original training configurations through β = 0.05 and two additional Constitutional RL conditions. The [original sweep table](pdf/summary.csv) includes all 14 original configurations through β = 0.1. The [Constitutional RL table](constitution-scores.csv) reports the ten additional runs. Each post-training bar shows the mean of five RLVR runs. The five dots have fixed positions by training seed (42, 10042, 20042, 30042, 40042). The two unadapted baseline policies each have one evaluation. Their 95% intervals use 20,000 stratified item resamples, with both presentations of each ID item kept together. All models use evaluation seed 42. There is one Character parent and one training set in fixed order.
+
+The setup PDF, training reward curves, supplementary figures and training commands below cover the original KL sweep. The [Constitutional RL archive](constitution.md) includes the additional data and verification instructions.
 
 ## Reading the results
 
@@ -58,6 +60,7 @@ Install Arial, Liberation Sans or DejaVu Sans. From the repository root, run the
 cd experiments/rlvr_five
 python3 -m pip install -r requirements-plot.txt
 python3 scripts/figure.py
+python3 scripts/figure_constitution.py
 python3 scripts/supplement.py
 python3 scripts/step_figure.py
 python3 scripts/setup_pdf.py --final
